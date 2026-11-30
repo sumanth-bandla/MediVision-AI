@@ -101,8 +101,7 @@ export default function AnalyzePage() {
       <div className="glass-card p-4 border-amber-500/30 bg-amber-500/5 flex items-start gap-3">
         <AlertTriangle size={16} className="text-amber-400 mt-0.5 flex-shrink-0" />
         <p className="text-xs text-amber-200/80">
-          <strong className="text-amber-300">Research tool only.</strong> AI confidence is NOT clinical certainty.
-          Results must not be used for diagnosis or medical decisions. Consult a qualified physician.
+          <strong className="text-amber-300">Research use only.</strong> AI results are not a diagnosis and should not guide medical decisions.
         </p>
       </div>
 
