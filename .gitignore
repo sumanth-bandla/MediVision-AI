@@ -1,0 +1,58 @@
+# .gitignore — Root
+
+# Environment files - never commit local credentials
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.parcel-cache/
+frontend/.vite/
+
+# ML checkpoints and generated experiment artifacts
+ml/checkpoints/*.pt
+ml/checkpoints/*.pth
+ml/checkpoints/*.ckpt
+ml/checkpoints/*.safetensors
+ml/experiments/imbalance_results.json
+ml/experiments/figures/
+
+# Datasets (never commit raw data)
+ml/datasets/
+archive/
+skin/
+
+# Temp uploads and Grad-CAM
+/tmp/medivision_*/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Testing
+.pytest_cache/
+htmlcov/
+.coverage

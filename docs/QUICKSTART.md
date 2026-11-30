@@ -1,0 +1,151 @@
+## Developer Quick-Start Guide
+
+### Prerequisites
+Make sure you have installed:
+- **Python 3.11+** — https://python.org
+- **Node.js 18+** — https://nodejs.org
+- **Git** — https://git-scm.com
+
+---
+
+### Step 1 — Clone
+
+```bash
+git clone https://github.com/sumanth-bandla/MediVision-AI.git
+cd MediVision-AI
+```
+
+---
+
+### Step 2 — Supabase Setup
+
+1. Go to https://supabase.com and create a **new project**
+2. In the SQL Editor, run the contents of [`docs/supabase_schema.sql`](../docs/supabase_schema.sql)
+   - For an existing installation, also run [`docs/supabase_auth_profile_trigger.sql`](../docs/supabase_auth_profile_trigger.sql) to apply the idempotent profile trigger update.
+3. In **Storage**, create a bucket called `gradcam` with **Public** access
+4. Configure the local environment files using the **Project URL** and **Publishable key** for the frontend, and the **Project URL**, **Publishable key**, and **Secret key** for the backend. Keep the Secret key server-side only.
+5. In **Authentication → URL Configuration**, allow your local frontend URL (for example `http://localhost:5173` and `http://127.0.0.1:5173`) as a redirect URL.
+
+#### Email confirmation
+
+The app never bypasses Supabase Auth or marks a user as authenticated itself. For local development with immediate email/password login, disable **Confirm email** under **Authentication → Sign In / Providers → Email** in the development Supabase project. With confirmation enabled, Supabase intentionally returns no session until the user verifies their address, and the app displays the confirmation/resend flow.
+
+Keep **Confirm email** enabled in production and configure SMTP under the Supabase Authentication email settings. Prefer separate Supabase projects for development and production; this application does not automatically change the project’s confirmation policy.
+
+---
+
+### Step 3 — Backend
+
+```bash
+cd backend
+
+# 1. Create .env file
+copy .env.example .env
+# Edit .env and fill in Supabase URL, publishable key, secret key, and JWKS URL
+
+# 2. Install Python packages (once)
+pip install -r requirements.txt
+
+# 3. Install PyTorch (CPU version for most machines)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+# 4. Start the backend
+python run.py
+```
+
+Backend runs at: **http://localhost:8000**
+API Docs: **http://localhost:8000/api/docs**
+
+---
+
+### Step 4 — Frontend
+
+```bash
+cd frontend
+
+# 1. Create .env file
+copy .env.example .env
+# Edit .env — set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY
+
+# 2. Install Node packages (once)
+npm install
+
+# 3. Start frontend dev server
+npm run dev
+```
+
+Frontend runs at: **http://localhost:5173**
+
+---
+
+### Step 5 — Train the AI Models
+
+> **This step trains all 3 models on your dataset. Estimated time: 1–4 hours depending on your GPU/CPU.**
+
+```bash
+cd medivision-ai  # (project root)
+
+# PowerShell — point to your dataset (the default path is auto-detected for this layout)
+$env:DATASET_ROOT = 'D:\tech vedh project\jan 1 project\New folder\archive'
+
+# Linux/Mac
+# export DATASET_ROOT=/path/to/archive
+
+# Train ResNet50 + VGG16 + Custom CNN
+python ml/training/train_all.py
+
+# After training, run evaluation (confusion matrix, ROC curves, etc.)
+python ml/evaluation/evaluate_all.py
+```
+
+Checkpoints saved to `ml/checkpoints/`
+The backend auto-loads them on next restart.
+
+---
+
+### Step 6 — Imbalance Experiments (Optional)
+
+```bash
+# Point to the HAM10000 skin dataset
+set SKIN_DATASET=d:\tech vedh project\jan 1 project\New folder\skin
+
+# Run all 5 imbalance experiments
+python ml/experiments/imbalance_research.py
+```
+
+Results: `ml/experiments/imbalance_results.json`
+Charts: `ml/experiments/figures/`
+
+---
+
+### Common Commands
+
+| Task | Command |
+|------|---------|
+| Start backend (dev) | `cd backend && python run.py` |
+| Start backend (prod) | `cd backend && python run.py --prod` |
+| Start frontend | `cd frontend && npm run dev` |
+| Build frontend | `cd frontend && npm run build` |
+| Train all models | `python ml/training/train_all.py` |
+| Evaluate models | `python ml/evaluation/evaluate_all.py` |
+| Imbalance experiments | `python ml/experiments/imbalance_research.py` |
+| Run API tests | `cd backend && python -m pytest tests/ -v` |
+
+---
+
+### Troubleshooting
+
+**"Model not ready" error**
+→ Models must be trained before inference. Run `ml/training/train_all.py` first.
+
+**Supabase 401 errors**
+→ Check that `SUPABASE_JWKS_URL` in `backend/.env` points to your project's Auth JWKS endpoint (`https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`).
+
+**CORS errors in browser**
+→ Make sure `ALLOWED_ORIGINS` in `backend/.env` includes your frontend URL.
+
+**GPU not detected**
+→ Set `DEVICE=cpu` in `backend/.env`. CPU inference is slower but works fine.
+
+**Out of memory during training**
+→ Reduce `BATCH_SIZE` (try 8 or 16). Set in `ml/training/train_all.py` or via env var.

@@ -1,0 +1,163 @@
+// src/pages/HistoryPage.tsx
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { motion } from 'framer-motion'
+import { History, Search, Trash2, FileText, ChevronRight, Filter } from 'lucide-react'
+import { getHistory, deleteHistoryItem, generateReport } from '../services/api'
+import toast from 'react-hot-toast'
+import type { AnalysisResult } from '../types'
+
+export default function HistoryPage() {
+  const qc = useQueryClient()
+  const [search, setSearch] = useState('')
+  const [modelFilter, setModelFilter] = useState('all')
+  const [dateFilter, setDateFilter] = useState('')
+  const [page, setPage] = useState(1)
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['history', page, modelFilter],
+    queryFn: () => getHistory({ page, limit: 10, model: modelFilter !== 'all' ? modelFilter : undefined }).then(r => r.data)
+  })
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => deleteHistoryItem(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['history'] }); toast.success('Analysis deleted') },
+    onError: () => toast.error('Failed to delete'),
+  })
+
+  const downloadPDF = async (id: string, filename: string) => {
+    try {
+      const { data: blob } = await generateReport(id)
+      const url = URL.createObjectURL(new Blob([blob]))
+      const a = document.createElement('a')
+      a.href = url; a.download = `medivision-report-${filename}.pdf`; a.click()
+      URL.revokeObjectURL(url)
+      toast.success('Report downloaded')
+    } catch {
+      toast.error('Could not generate report')
+    }
+  }
+
+  const analyses: AnalysisResult[] = data?.items || []
+  const filtered = analyses.filter(a =>
+    (a.original_filename.toLowerCase().includes(search.toLowerCase()) ||
+    a.predicted_label.toLowerCase().includes(search.toLowerCase())) &&
+    (!dateFilter || new Date(a.created_at).toISOString().slice(0, 10) === dateFilter)
+  )
+
+  return (
+    <div className="p-6 lg:p-8 space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-100 flex items-center gap-3">
+          <History className="text-electric-400" size={28} /> Analysis History
+        </h1>
+        <p className="text-slate-400 mt-1">Your saved analyses — private to your account</p>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <input
+            value={search} onChange={(e) => setSearch(e.target.value)}
+            className="input-field pl-10" placeholder="Search by filename or prediction…"
+          />
+        </div>
+        <div className="relative">
+          <Filter size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <select
+            value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
+            className="input-field pl-10 pr-8 appearance-none"
+          >
+            <option value="all">All Models</option>
+            <option value="ResNet50">ResNet50</option>
+            <option value="VGG16">VGG16</option>
+            <option value="CustomCNN">Custom CNN</option>
+          </select>
+        </div>
+        <input
+          type="date"
+          value={dateFilter}
+          onChange={(e) => setDateFilter(e.target.value)}
+          className="input-field sm:w-44"
+          aria-label="Filter by date"
+        />
+      </div>
+
+      {/* Table */}
+      <div className="glass-card overflow-hidden">
+        {isLoading ? (
+          <div className="p-12 text-center text-slate-500">Loading…</div>
+        ) : filtered.length === 0 ? (
+          <div className="p-12 text-center">
+            <History size={40} className="mx-auto text-slate-700 mb-3" />
+            <p className="text-slate-400">No analyses found</p>
+            <Link to="/dashboard/analyze" className="text-electric-400 text-sm hover:underline mt-1 inline-block">
+              Analyze your first image →
+            </Link>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-white/5">
+                <tr>
+                  {['File', 'Model', 'Prediction', 'Confidence', 'Date', 'Actions'].map(h => (
+                    <th key={h} className="text-left px-5 py-4 text-slate-500 font-medium">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((a, i) => (
+                  <motion.tr key={a.id} className="table-row"
+                    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+                    <td className="px-5 py-4 text-slate-300 max-w-[160px] truncate">{a.original_filename}</td>
+                    <td className="px-5 py-4"><span className="badge badge-blue">{a.model_name}</span></td>
+                    <td className="px-5 py-4 text-slate-200 capitalize">{a.predicted_label}</td>
+                    <td className="px-5 py-4">
+                      <span className={`font-mono text-xs font-semibold ${a.confidence > 0.8 ? 'text-emerald-400' : a.confidence > 0.6 ? 'text-amber-400' : 'text-red-400'}`}>
+                        {(a.confidence * 100).toFixed(1)}%
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-slate-500 text-xs">{new Date(a.created_at).toLocaleDateString()}</td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2">
+                        <Link to={`/dashboard/history/${a.id}`}
+                          className="p-1.5 hover:bg-white/10 rounded-lg text-slate-400 hover:text-slate-200 transition-colors">
+                          <ChevronRight size={15} />
+                        </Link>
+                        <button onClick={() => downloadPDF(a.id, a.original_filename)}
+                          className="p-1.5 hover:bg-electric-400/10 rounded-lg text-slate-400 hover:text-electric-400 transition-colors">
+                          <FileText size={15} />
+                        </button>
+                        <button onClick={() => { if (confirm('Delete this analysis?')) deleteMut.mutate(a.id) }}
+                          className="p-1.5 hover:bg-red-500/10 rounded-lg text-slate-400 hover:text-red-400 transition-colors">
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Pagination */}
+      {data && data.total > 10 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-slate-500">
+            Showing {((page - 1) * 10) + 1}–{Math.min(page * 10, data.total)} of {data.total}
+          </p>
+          <div className="flex gap-2">
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
+              className="btn-secondary text-sm py-2 px-4 disabled:opacity-40">Previous</button>
+            <button onClick={() => setPage(p => p + 1)} disabled={page * 10 >= data.total}
+              className="btn-secondary text-sm py-2 px-4 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,21 @@
+# MediVision AI environment variable reference
+
+Create `frontend/.env` from `frontend/.env.example`:
+
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key-here
+VITE_API_URL=http://localhost:8000
+
+Create `backend/.env` from `backend/.env.example`:
+
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your-publishable-key-here
+SUPABASE_SECRET_KEY=your-secret-key-here
+SUPABASE_JWKS_URL=https://your-project.supabase.co/auth/v1/.well-known/jwks.json
+DEBUG=false
+DEVICE=auto
+MAX_UPLOAD_SIZE_MB=20
+ALLOWED_ORIGINS=["http://localhost:5173","http://localhost:4173"]
+
+Keep the backend `SUPABASE_SECRET_KEY` only in `backend/.env`; never put it in
+frontend variables or commit a local `.env` file.
