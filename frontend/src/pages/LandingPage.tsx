@@ -4,18 +4,18 @@ import { motion } from 'framer-motion'
 import { Brain, Shield, Zap, BarChart3, ArrowRight, FlaskConical, Eye, Database, AlertTriangle } from 'lucide-react'
 
 const FEATURES = [
-  { icon: Brain, title: 'Three AI Architectures', desc: 'Compare ResNet50, VGG16, and Custom CNN on real medical imaging data', color: 'from-blue-500 to-cyan-500' },
+  { icon: Brain, title: 'Medical Image Research', desc: 'Compare three research classifiers on the same brain MRI task using consistent evaluation measures', color: 'from-blue-500 to-cyan-500' },
   { icon: Eye, title: 'Grad-CAM Explainability', desc: 'Visual heatmaps reveal which regions of an image influenced the AI decision', color: 'from-purple-500 to-pink-500' },
-  { icon: BarChart3, title: 'Model Comparison Lab', desc: 'Accuracy, F1-score, ROC-AUC, confusion matrices — side by side', color: 'from-emerald-500 to-teal-500' },
+  { icon: BarChart3, title: 'Research Performance', desc: 'Review accuracy, precision, recall, and F1-score for matching image tasks', color: 'from-emerald-500 to-teal-500' },
   { icon: Database, title: 'Two Image Tasks', desc: 'Brain Tumor MRI (4 classes) and Chest X-ray (NORMAL/PNEUMONIA)', color: 'from-orange-500 to-amber-500' },
   { icon: FlaskConical, title: 'Imbalance Research', desc: 'Weighted sampling, focal loss, and augmentation experiments documented', color: 'from-red-500 to-rose-500' },
   { icon: Shield, title: 'Secure & Private', desc: 'Row-Level Security ensures your analysis history is only visible to you', color: 'from-indigo-500 to-violet-500' },
 ]
 
 const MODELS = [
-  { name: 'ResNet50', params: '25.6M', approach: 'Transfer Learning + Fine-tuning', badge: 'Pretrained' },
-  { name: 'VGG16', params: '138M', approach: 'Pretrained Backbone + Custom Head', badge: 'Pretrained' },
-  { name: 'Custom CNN', params: '~2M', approach: 'Designed from scratch for this task', badge: 'Custom' },
+  { name: 'Brain MRI classifier A', badge: 'MRI Research' },
+  { name: 'Brain MRI classifier B', badge: 'MRI Research' },
+  { name: 'Brain MRI classifier C', badge: 'MRI Research' },
 ]
 
 const fadeUp = { hidden: { opacity: 0, y: 24 }, visible: { opacity: 1, y: 0 } }
@@ -91,9 +91,9 @@ export default function LandingPage() {
             <div className="grid grid-cols-3 gap-4 mb-6">
               {MODELS.map((m) => (
                 <div key={m.name} className="glass-card p-4 text-center">
-                  <div className={`badge mb-2 ${m.badge === 'Custom' ? 'badge-green' : 'badge-blue'} mx-auto`}>{m.badge}</div>
+                  <div className="badge badge-blue mb-2 mx-auto">{m.badge}</div>
                   <p className="font-bold text-slate-100">{m.name}</p>
-                  <p className="text-xs text-slate-500 mt-1">{m.params} params</p>
+                  <p className="text-xs text-slate-500 mt-1">Four-category MRI research task</p>
                 </div>
               ))}
             </div>

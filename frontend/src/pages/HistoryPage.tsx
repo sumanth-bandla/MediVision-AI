@@ -7,6 +7,7 @@ import { History, Search, Trash2, FileText, ChevronRight, Filter } from 'lucide-
 import { getHistory, deleteHistoryItem, generateReport } from '../services/api'
 import toast from 'react-hot-toast'
 import type { AnalysisResult } from '../types'
+import { getClassifierLabel } from '../utils/medicalLabels'
 
 export default function HistoryPage() {
   const qc = useQueryClient()
@@ -70,11 +71,11 @@ export default function HistoryPage() {
             value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
             className="input-field pl-10 pr-8 appearance-none"
           >
-            <option value="all">All Models</option>
-            <option value="ResNet50">ResNet50</option>
-            <option value="VGG16">VGG16</option>
-            <option value="CustomCNN">Custom CNN</option>
-            <option value="ChestXRayResNet50">Chest X-ray ResNet50</option>
+            <option value="all">All image classifiers</option>
+            <option value="ResNet50">Brain MRI classifier A</option>
+            <option value="VGG16">Brain MRI classifier B</option>
+            <option value="CustomCNN">Brain MRI classifier C</option>
+            <option value="ChestXRayResNet50">Chest X-ray classifier</option>
           </select>
         </div>
         <input
@@ -103,7 +104,7 @@ export default function HistoryPage() {
             <table className="w-full text-sm">
               <thead className="border-b border-white/5">
                 <tr>
-                  {['File', 'Model', 'Prediction', 'Confidence', 'Date', 'Actions'].map(h => (
+                  {['File', 'Image task', 'Research result', 'Model confidence', 'Date', 'Actions'].map(h => (
                     <th key={h} className="text-left px-5 py-4 text-slate-500 font-medium">{h}</th>
                   ))}
                 </tr>
@@ -113,7 +114,7 @@ export default function HistoryPage() {
                   <motion.tr key={a.id} className="table-row"
                     initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
                     <td className="px-5 py-4 text-slate-300 max-w-[160px] truncate">{a.original_filename}</td>
-                    <td className="px-5 py-4"><span className="badge badge-blue">{a.model_name}</span></td>
+                    <td className="px-5 py-4"><span className="badge badge-blue">{getClassifierLabel(a.model_name)}</span></td>
                     <td className="px-5 py-4 text-slate-200 capitalize">{a.predicted_label}</td>
                     <td className="px-5 py-4">
                       <span className={`font-mono text-xs font-semibold ${a.confidence > 0.8 ? 'text-emerald-400' : a.confidence > 0.6 ? 'text-amber-400' : 'text-red-400'}`}>

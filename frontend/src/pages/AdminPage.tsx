@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Shield, Activity, Server } from 'lucide-react'
 import { getHealth, getModels } from '../services/api'
+import { getClassifierLabel } from '../utils/medicalLabels'
 
 export default function AdminPage() {
   const { data: health } = useQuery({ queryKey: ['health'], queryFn: () => getHealth().then(r => r.data) })
@@ -42,20 +43,20 @@ export default function AdminPage() {
       <div className="glass-card p-6">
         <div className="flex items-center gap-2 mb-5">
           <Activity size={16} className="text-electric-400" />
-          <h3 className="font-semibold text-slate-100">Model Registry</h3>
+          <h3 className="font-semibold text-slate-100">Research Classifier Status</h3>
         </div>
         {models?.length > 0 ? (
           <div className="space-y-3">
-            {models.map((m: { id: string; display_name: string; status: string; accuracy: number; dataset: string; created_at: string }) => (
+            {models.map((m: { id: string; name: string; status: string; accuracy: number; dataset: string; created_at: string }) => (
               <div key={m.id} className="flex items-center justify-between p-4 glass-card">
                 <div>
-                  <p className="font-medium text-slate-200">{m.display_name}</p>
+                  <p className="font-medium text-slate-200">{getClassifierLabel(m.name)}</p>
                   <p className="text-xs text-slate-500">Dataset: {m.dataset} · Created: {new Date(m.created_at).toLocaleDateString()}</p>
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="font-mono text-sm text-electric-300">{(m.accuracy * 100).toFixed(1)}% acc</span>
                   <span className={`badge ${m.status === 'ready' ? 'badge-green' : m.status === 'training' ? 'badge-yellow' : 'badge-red'}`}>
-                    {m.status}
+                    {m.status === 'ready' ? 'Evaluated' : m.status === 'training' ? 'Training' : 'Not yet trained'}
                   </span>
                 </div>
               </div>

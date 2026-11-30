@@ -59,6 +59,7 @@ export interface TrainingHistory {
 export interface ModelComparison {
   model_name: string
   display_name: string
+  dataset: string
   status?: 'ready' | 'training' | 'unavailable'
   accuracy: number
   precision: number

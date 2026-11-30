@@ -47,28 +47,28 @@ CHEST_XRAY_LABELS = {"NORMAL": "Normal", "PNEUMONIA": "Pneumonia"}
 
 MODEL_SPECS = {
     "ResNet50": {
-        "display_name": "ResNet-50 · Brain MRI",
+        "display_name": "Brain MRI classifier A",
         "dataset": "Brain Tumor MRI",
         "classes": BRAIN_TUMOR_CLASSES,
         "checkpoint": "ResNet50_brain_tumor_best.pt",
         "architecture": "ResNet50",
     },
     "VGG16": {
-        "display_name": "VGG-16 · Brain MRI",
+        "display_name": "Brain MRI classifier B",
         "dataset": "Brain Tumor MRI",
         "classes": BRAIN_TUMOR_CLASSES,
         "checkpoint": "VGG16_brain_tumor_best.pt",
         "architecture": "VGG16",
     },
     "CustomCNN": {
-        "display_name": "Custom CNN · Brain MRI",
+        "display_name": "Brain MRI classifier C",
         "dataset": "Brain Tumor MRI",
         "classes": BRAIN_TUMOR_CLASSES,
         "checkpoint": "CustomCNN_brain_tumor_best.pt",
         "architecture": "CustomCNN",
     },
     "ChestXRayResNet50": {
-        "display_name": "ResNet-50 · Chest X-ray",
+        "display_name": "Chest X-ray classifier",
         "dataset": "Chest X-ray",
         "classes": CHEST_XRAY_CLASSES,
         "checkpoint": "ChestXRayResNet50_chest_xray_best.pt",

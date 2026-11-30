@@ -4,6 +4,7 @@ import { FileText, Search, Download, Calendar } from 'lucide-react'
 import { generateReport, getHistory } from '../services/api'
 import toast from 'react-hot-toast'
 import type { AnalysisResult } from '../types'
+import { getClassifierLabel } from '../utils/medicalLabels'
 
 export default function ReportsPage() {
   const [search, setSearch] = useState('')
@@ -73,7 +74,7 @@ export default function ReportsPage() {
                   <p className="truncate font-semibold text-slate-200">{item.original_filename}</p>
                   <p className="mt-1 text-xs text-slate-500">{new Date(item.created_at).toLocaleString()}</p>
                 </div>
-                <span className="badge badge-blue flex-none">{item.model_name}</span>
+                <span className="badge badge-blue flex-none">{getClassifierLabel(item.model_name)}</span>
               </div>
               <div className="mt-4 border-t border-white/5 pt-4 flex items-center justify-between">
                 <span className="text-sm text-slate-400 capitalize">{item.predicted_label}</span>

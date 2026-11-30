@@ -6,6 +6,7 @@ import { Brain, Image, FlaskConical, Clock, ArrowRight, TrendingUp, Activity, Sc
 import { getDashboardStats, getModels } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 import { ResponsiveContainer, Tooltip, PieChart, Pie, Cell } from 'recharts'
+import { getClassifierLabel } from '../utils/medicalLabels'
 
 const CLASS_COLORS: Record<string, string> = {
   glioma: '#0ea5e9', meningioma: '#a855f7', notumor: '#10b981', pituitary: '#f59e0b',
@@ -98,7 +99,7 @@ export default function DashboardPage() {
           {[
             { title: 'Image analysis', desc: 'Upload and classify an image', icon: ScanLine, to: '/dashboard/analyze', color: 'text-sky-300' },
             { title: 'Explainable AI', desc: 'Review model attention results', icon: Eye, to: '/dashboard/analyze', color: 'text-violet-300' },
-            { title: 'Model lab', desc: 'Explore architectures and status', icon: FlaskConical, to: '/dashboard/models', color: 'text-cyan-300' },
+            { title: 'Research performance', desc: 'Review results by medical image task', icon: FlaskConical, to: '/dashboard/models', color: 'text-cyan-300' },
             { title: 'Datasets', desc: 'Inspect classes and dataset details', icon: Database, to: '/dashboard/dataset', color: 'text-emerald-300' },
           ].map(({ title, desc, icon: Icon, to, color }, i) => (
             <motion.div
@@ -126,17 +127,17 @@ export default function DashboardPage() {
         <div className="glass-card p-6">
           <div className="flex items-center gap-2 mb-6">
             <TrendingUp size={18} className="text-electric-400" />
-            <h3 className="font-semibold text-slate-100">Model Performance Overview</h3>
+            <h3 className="font-semibold text-slate-100">Research Performance Overview</h3>
           </div>
           {modelsLoading ? (
             <div className="h-56 flex items-center justify-center text-slate-500">Loading…</div>
           ) : models && models.length > 0 ? (
             <div className="space-y-3">
-              {models.map((m: { display_name: string; accuracy: number; f1_score: number; status: string }) => (
-                <div key={m.display_name}>
+              {models.map((m: { name: string; accuracy: number; f1_score: number; status: string }) => (
+                <div key={m.name}>
                   <div className="flex justify-between text-sm mb-1">
-                    <span className="text-slate-300">{m.display_name}</span>
-                    <span className="text-electric-300 font-mono">{m.status === 'ready' ? `${(m.accuracy * 100).toFixed(1)}%` : m.status}</span>
+                    <span className="text-slate-300">{getClassifierLabel(m.name)}</span>
+                    <span className="text-electric-300 font-mono">{m.status === 'ready' ? `${(m.accuracy * 100).toFixed(1)}%` : 'Not yet trained'}</span>
                   </div>
                   <div className="h-2 bg-white/5 rounded-full overflow-hidden">
                     <motion.div
@@ -209,9 +210,9 @@ export default function DashboardPage() {
               <thead>
                 <tr className="border-b border-white/5">
                   <th className="text-left pb-3 text-slate-500 font-medium">File</th>
-                  <th className="text-left pb-3 text-slate-500 font-medium">Model</th>
-                  <th className="text-left pb-3 text-slate-500 font-medium">Prediction</th>
-                  <th className="text-left pb-3 text-slate-500 font-medium">Confidence</th>
+                  <th className="text-left pb-3 text-slate-500 font-medium">Image task</th>
+                  <th className="text-left pb-3 text-slate-500 font-medium">Research result</th>
+                  <th className="text-left pb-3 text-slate-500 font-medium">Model confidence</th>
                   <th className="text-left pb-3 text-slate-500 font-medium">Date</th>
                 </tr>
               </thead>
@@ -219,7 +220,7 @@ export default function DashboardPage() {
                 {stats.recent_predictions.slice(0, 5).map((p: { id: string; original_filename: string; model_name: string; predicted_label: string; confidence: number; created_at: string }) => (
                   <tr key={p.id} className="table-row">
                     <td className="py-3 text-slate-300 truncate max-w-[140px]">{p.original_filename}</td>
-                    <td className="py-3"><span className="badge badge-blue">{p.model_name}</span></td>
+                    <td className="py-3"><span className="badge badge-blue">{getClassifierLabel(p.model_name)}</span></td>
                     <td className="py-3 text-slate-200 capitalize">{p.predicted_label}</td>
                     <td className="py-3">
                       <span className={`font-mono text-xs ${p.confidence > 0.8 ? 'text-emerald-400' : p.confidence > 0.6 ? 'text-amber-400' : 'text-red-400'}`}>

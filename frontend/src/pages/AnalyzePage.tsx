@@ -7,6 +7,7 @@ import { analyzeImage } from '../services/api'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import toast from 'react-hot-toast'
 import type { AnalysisResult } from '../types'
+import { getClassifierLabel } from '../utils/medicalLabels'
 
 const CLASS_COLORS: Record<string, string> = {
   glioma: '#0ea5e9', meningioma: '#a855f7', notumor: '#10b981', pituitary: '#f59e0b',
@@ -211,7 +212,7 @@ export default function AnalyzePage() {
                   <div>
                     <p className="text-sm text-slate-400 mb-1">Predicted Class</p>
                     <p className="text-2xl font-bold text-slate-100 capitalize">{result.predicted_label}</p>
-                    <p className="text-sm text-slate-500 mt-0.5">Model: {result.model_name} · {result.inference_time_ms.toFixed(0)}ms</p>
+                    <p className="text-sm text-slate-500 mt-0.5">{getClassifierLabel(result.model_name)} · processed in {result.inference_time_ms.toFixed(0)} ms</p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm text-slate-400 mb-1">Confidence</p>

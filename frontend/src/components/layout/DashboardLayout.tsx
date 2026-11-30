@@ -16,7 +16,7 @@ const NAV = [
   { to: '/dashboard/analyze', icon: ScanLine, label: 'New Image Analysis' },
   { to: '/dashboard/history', icon: History, label: 'My Analysis History' },
   { to: '/dashboard/explanation', icon: Eye, label: 'AI Explanation' },
-  { to: '/dashboard/models', icon: FlaskConical, label: 'Model Comparison' },
+  { to: '/dashboard/models', icon: FlaskConical, label: 'Research Performance' },
   { to: '/dashboard/reports', icon: FileText, label: 'My Reports' },
   { to: '/dashboard/profile', icon: User, label: 'Profile' },
   { to: '/dashboard/settings', icon: Settings, label: 'Settings' },

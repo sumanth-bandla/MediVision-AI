@@ -7,6 +7,7 @@ import { getHistoryItem, deleteHistoryItem, generateReport } from '../services/a
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { getClassifierLabel } from '../utils/medicalLabels'
 
 const CLASS_COLORS: Record<string, string> = {
   glioma: '#0ea5e9', meningioma: '#a855f7', notumor: '#10b981', pituitary: '#f59e0b',
@@ -70,11 +71,11 @@ export default function HistoryDetailPage() {
           <h2 className="text-xl font-bold text-slate-100">Analysis Details</h2>
           {[
             ['File', data.original_filename],
-            ['Model', data.model_name],
-            ['Dataset', data.dataset],
-            ['Prediction', data.predicted_label],
-            ['Confidence', `${(data.confidence * 100).toFixed(2)}%`],
-            ['Inference Time', `${data.inference_time_ms.toFixed(1)} ms`],
+            ['Research classifier', getClassifierLabel(data.model_name)],
+            ['Image dataset', data.dataset],
+            ['Research result', data.predicted_label],
+            ['Model confidence', `${(data.confidence * 100).toFixed(2)}%`],
+            ['Processing time', `${data.inference_time_ms.toFixed(1)} ms`],
             ['Analyzed At', new Date(data.created_at).toLocaleString()],
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between py-2 border-b border-white/5 last:border-0">

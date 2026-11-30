@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Eye, Info, Image as ImageIcon, ChevronDown } from 'lucide-react'
 import { getHistory } from '../services/api'
 import type { AnalysisResult } from '../types'
+import { getClassifierLabel } from '../utils/medicalLabels'
 
 export default function AIExplanationPage() {
   const [selectedId, setSelectedId] = useState('')
@@ -53,7 +54,7 @@ export default function AIExplanationPage() {
               >
                 {analyses.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.original_filename} — {item.predicted_label} ({item.model_name})
+                    {item.original_filename} — {item.predicted_label} ({getClassifierLabel(item.model_name)})
                   </option>
                 ))}
               </select>
@@ -80,7 +81,7 @@ export default function AIExplanationPage() {
               <div className="glass-card p-5 lg:col-span-2">
                 <h2 className="font-semibold text-slate-100 mb-2">What this means</h2>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  The selected model, <strong className="text-slate-200">{selected.model_name}</strong>, predicted{' '}
+                  The selected research classifier, <strong className="text-slate-200">{getClassifierLabel(selected.model_name)}</strong>, returned the result{' '}
                   <strong className="text-slate-200 capitalize">{selected.predicted_label}</strong>. Brighter or warmer
                   areas in the heatmap indicate regions that had more influence in this specific prediction. They do not
                   confirm that an abnormality is present in those areas.
