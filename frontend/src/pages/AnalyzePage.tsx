@@ -97,14 +97,6 @@ export default function AnalyzePage() {
         <p className="text-slate-400 mt-1">Upload a brain MRI for the brain tumor research classifier</p>
       </div>
 
-      {/* Disclaimer */}
-      <div className="glass-card p-4 border-amber-500/30 bg-amber-500/5 flex items-start gap-3">
-        <AlertTriangle size={16} className="text-amber-400 mt-0.5 flex-shrink-0" />
-        <p className="text-xs text-amber-200/80">
-          <strong className="text-amber-300">Research use only.</strong> AI results are not a diagnosis and should not guide medical decisions.
-        </p>
-      </div>
-
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         {/* Upload + Config */}
         <div className="space-y-5">
