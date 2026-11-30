@@ -19,6 +19,7 @@ export default function AnalyzePage() {
   const [imageType, setImageType] = useState<'brain_mri' | 'chest_xray'>('brain_mri')
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [previewError, setPreviewError] = useState(false)
   const modelName = imageType === 'brain_mri' ? 'ResNet50' : 'ChestXRayResNet50'
   const [analyzing, setAnalyzing] = useState(false)
   const [result, setResult] = useState<AnalysisResult | null>(null)
@@ -31,6 +32,7 @@ export default function AnalyzePage() {
     if (preview) URL.revokeObjectURL(preview)
     setFile(f)
     setPreview(URL.createObjectURL(f))
+    setPreviewError(false)
     setResult(null)
     setError(null)
     setSaved(false)
@@ -58,8 +60,21 @@ export default function AnalyzePage() {
     if (preview) URL.revokeObjectURL(preview)
     setFile(null)
     setPreview(null)
+    setPreviewError(false)
     setResult(null)
     setError(null)
+  }
+
+  const selectImageType = (nextType: 'brain_mri' | 'chest_xray') => {
+    if (nextType === imageType) return
+    if (preview) URL.revokeObjectURL(preview)
+    setImageType(nextType)
+    setFile(null)
+    setPreview(null)
+    setPreviewError(false)
+    setResult(null)
+    setError(null)
+    setSaved(false)
   }
 
   const runAnalysis = async () => {
@@ -109,7 +124,8 @@ export default function AnalyzePage() {
               <button
                 type="button"
                 aria-pressed={imageType === 'brain_mri'}
-                onClick={() => { setImageType('brain_mri'); setResult(null); setError(null) }}
+                onClick={() => selectImageType('brain_mri')}
+                disabled={analyzing}
                 className={`btn-secondary ${imageType === 'brain_mri' ? 'border-cyan-400 text-cyan-200' : ''}`}
               >
                 Brain MRI
@@ -117,7 +133,8 @@ export default function AnalyzePage() {
               <button
                 type="button"
                 aria-pressed={imageType === 'chest_xray'}
-                onClick={() => { setImageType('chest_xray'); setResult(null); setError(null) }}
+                onClick={() => selectImageType('chest_xray')}
+                disabled={analyzing}
                 className={`btn-secondary ${imageType === 'chest_xray' ? 'border-cyan-400 text-cyan-200' : ''}`}
               >
                 Chest X-ray
@@ -125,6 +142,9 @@ export default function AnalyzePage() {
             </div>
             <p className="mt-3 text-xs text-slate-500">
               Brain MRI: glioma, meningioma, no tumor, or pituitary. Chest X-ray: normal or pneumonia.
+            </p>
+            <p className="mt-2 text-xs text-amber-200/70">
+              Upload only the scan type selected above. Other photos or scan types are outside this research model’s supported data and may produce meaningless results.
             </p>
           </div>
 
@@ -138,7 +158,14 @@ export default function AnalyzePage() {
             <input {...getInputProps()} />
             {file && preview ? (
               <div className="relative">
-                <img src={preview} alt="preview" className="max-h-56 mx-auto rounded-xl object-contain" />
+                {previewError ? (
+                  <div className="mx-auto flex h-32 max-w-xs flex-col items-center justify-center rounded-xl bg-white/[0.03] text-sm text-slate-400">
+                    <Info size={20} className="mb-2 text-slate-500" />
+                    Preview unavailable for this format. The image can still be uploaded.
+                  </div>
+                ) : (
+                  <img src={preview} alt="Selected medical image preview" onError={() => setPreviewError(true)} className="max-h-56 mx-auto rounded-xl object-contain" />
+                )}
                 <button
                   onClick={(e) => { e.stopPropagation(); clearFile() }}
                   className="absolute top-2 right-2 w-7 h-7 bg-red-500/80 hover:bg-red-500 rounded-full flex items-center justify-center transition-colors"
@@ -265,7 +292,7 @@ export default function AnalyzePage() {
             <motion.div key="empty" className="glass-card p-8 flex flex-col items-center justify-center text-center"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               <Brain size={48} className="text-slate-700 mb-4" />
-              <p className="text-slate-400 font-medium">Upload an image and select a model</p>
+              <p className="text-slate-400 font-medium">Upload an image for the selected medical task</p>
               <p className="text-sm text-slate-600 mt-1">Results will appear here</p>
             </motion.div>
           )}

@@ -23,6 +23,7 @@ async def validate_and_save_upload(file: UploadFile) -> tuple[Path, str]:
     """Validate upload, save to temp dir, return (path, image_id)."""
     image_id = str(uuid.uuid4())
     ext = Path(file.filename or "image.jpg").suffix.lower() or ".jpg"
+    settings.TEMP_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     dest = settings.TEMP_UPLOAD_DIR / f"{image_id}{ext}"
 
     total = 0

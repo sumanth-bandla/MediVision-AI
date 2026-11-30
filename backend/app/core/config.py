@@ -2,6 +2,7 @@
 from pydantic_settings import BaseSettings
 from pydantic import field_validator
 from pathlib import Path
+import tempfile
 
 class Settings(BaseSettings):
     # App
@@ -18,8 +19,8 @@ class Settings(BaseSettings):
 
     # ML
     CHECKPOINT_DIR: Path = Path(__file__).parent.parent.parent.parent / "ml" / "checkpoints"
-    TEMP_UPLOAD_DIR: Path = Path("/tmp/medivision_uploads")
-    GRADCAM_OUTPUT_DIR: Path = Path("/tmp/medivision_gradcam")
+    TEMP_UPLOAD_DIR: Path = Path(tempfile.gettempdir()) / "medivision_uploads"
+    GRADCAM_OUTPUT_DIR: Path = Path(tempfile.gettempdir()) / "medivision_gradcam"
 
     # Dataset paths
     BRAIN_TUMOR_DATASET: Path = Path(__file__).parent.parent.parent.parent.parent / "archive"
