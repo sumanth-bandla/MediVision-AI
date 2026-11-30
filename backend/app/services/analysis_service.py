@@ -62,11 +62,15 @@ async def run_analysis(
     user_id: str,
 ) -> dict:
     """Full pipeline: validate → inference → optional save → return result."""
-    if model_name not in ["ResNet50", "VGG16", "CustomCNN"]:
-        raise HTTPException(400, f"Unknown model: {model_name}. Choose ResNet50, VGG16, or CustomCNN.")
+    if model_name not in registry.model_names:
+        raise HTTPException(400, f"Unknown model: {model_name}.")
 
     if not registry.is_loaded(model_name):
-        raise HTTPException(503, f"Model '{model_name}' is not ready. Train it first using the ML pipeline.")
+        dataset_name = registry.get_metadata(model_name)["dataset"]
+        raise HTTPException(
+            503,
+            f"The {dataset_name} model is not trained yet. Train its matching model using the ML pipeline.",
+        )
 
     path, image_id = await validate_and_save_upload(file)
 

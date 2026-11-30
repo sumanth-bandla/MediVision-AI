@@ -7,7 +7,8 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 
 const CLASS_COLORS: Record<string, string> = {
   glioma: '#0ea5e9', meningioma: '#a855f7', notumor: '#10b981', pituitary: '#f59e0b',
-  nv: '#06b6d4', mel: '#8b5cf6', bkl: '#f97316', bcc: '#ef4444', akiec: '#84cc16', df: '#ec4899', vasc: '#14b8a6'
+  nv: '#06b6d4', mel: '#8b5cf6', bkl: '#f97316', bcc: '#ef4444', akiec: '#84cc16', df: '#ec4899', vasc: '#14b8a6',
+  NORMAL: '#10b981', PNEUMONIA: '#f59e0b',
 }
 
 export default function DatasetPage() {
@@ -78,14 +79,58 @@ export default function DatasetPage() {
         </div>
       </div>
 
+      {/* Chest X-ray */}
+      <div className="glass-card p-6">
+        <div className="flex items-start justify-between mb-6">
+          <div>
+            <h2 className="text-xl font-bold text-slate-100">Chest X-ray Dataset</h2>
+            <p className="text-slate-400 text-sm mt-1">Separate 2-class research task: NORMAL or PNEUMONIA</p>
+          </div>
+          <span className="badge badge-yellow">Imbalanced</span>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+          {[
+            { label: 'Total Images', value: info?.chest_xray?.total_images ?? '5,856' },
+            { label: 'Training Source', value: info?.chest_xray?.train_images ?? '5,216' },
+            { label: 'Validation', value: info?.chest_xray?.validation_images ?? '16' },
+            { label: 'Testing', value: info?.chest_xray?.test_images ?? '624' },
+          ].map(({ label, value }) => (
+            <div key={label} className="glass-card p-4 text-center">
+              <p className="text-2xl font-bold text-electric-300">{String(value)}</p>
+              <p className="text-xs text-slate-500 mt-1">{label}</p>
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {[
+            { name: 'NORMAL', label: 'Normal', train: 1341, test: 234 },
+            { name: 'PNEUMONIA', label: 'Pneumonia', train: 3875, test: 390 },
+          ].map((item) => (
+            <div key={item.name} className="glass-card p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: CLASS_COLORS[item.name] }} />
+                <span className="font-medium text-slate-200 text-sm">{item.label}</span>
+              </div>
+              <div className="flex justify-between text-xs">
+                <span className="text-slate-500">Training</span><span className="font-mono text-slate-300">{item.train}</span>
+              </div>
+              <div className="mt-1 flex justify-between text-xs">
+                <span className="text-slate-500">Test</span><span className="font-mono text-slate-300">{item.test}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-slate-500">This classifier is for chest X-rays only; it is not a general X-ray model.</p>
+      </div>
+
       {/* HAM10000 */}
       <div className="glass-card p-6">
         <div className="flex items-start justify-between mb-6">
           <div>
             <h2 className="text-xl font-bold text-slate-100">🔬 HAM10000 Skin Lesion Dataset</h2>
-            <p className="text-slate-400 text-sm mt-1">Secondary dataset — 10,015 dermoscopy images, 7-class imbalanced</p>
+            <p className="text-slate-400 text-sm mt-1">Reference dataset only; this image type is not available for predictions.</p>
           </div>
-          <span className="badge badge-yellow">Imbalanced</span>
+          <span className="badge badge-yellow">Reference only</span>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">

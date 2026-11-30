@@ -42,7 +42,7 @@ create trigger on_auth_user_created
 create table if not exists public.analyses (
   id                  uuid primary key default uuid_generate_v4(),
   user_id             uuid not null references auth.users(id) on delete cascade,
-  model_name          text not null check (model_name in ('ResNet50', 'VGG16', 'CustomCNN')),
+  model_name          text not null check (model_name in ('ResNet50', 'VGG16', 'CustomCNN', 'ChestXRayResNet50')),
   image_id            text not null,
   original_filename   text not null,
   predicted_class     text not null,
@@ -56,6 +56,11 @@ create table if not exists public.analyses (
   disclaimer          text,
   created_at          timestamptz not null default now()
 );
+
+-- Keep the accepted model list current for existing installations too.
+alter table public.analyses drop constraint if exists analyses_model_name_check;
+alter table public.analyses add constraint analyses_model_name_check
+  check (model_name in ('ResNet50', 'VGG16', 'CustomCNN', 'ChestXRayResNet50'));
 
 -- Indexes for common queries
 create index if not exists analyses_user_id_idx on public.analyses(user_id);

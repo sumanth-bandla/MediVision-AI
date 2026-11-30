@@ -7,7 +7,7 @@ const FEATURES = [
   { icon: Brain, title: 'Three AI Architectures', desc: 'Compare ResNet50, VGG16, and Custom CNN on real medical imaging data', color: 'from-blue-500 to-cyan-500' },
   { icon: Eye, title: 'Grad-CAM Explainability', desc: 'Visual heatmaps reveal which regions of an image influenced the AI decision', color: 'from-purple-500 to-pink-500' },
   { icon: BarChart3, title: 'Model Comparison Lab', desc: 'Accuracy, F1-score, ROC-AUC, confusion matrices — side by side', color: 'from-emerald-500 to-teal-500' },
-  { icon: Database, title: 'Dual Dataset Support', desc: 'Brain Tumor MRI (4-class) and HAM10000 Skin Lesion (7-class) datasets', color: 'from-orange-500 to-amber-500' },
+  { icon: Database, title: 'Two Image Tasks', desc: 'Brain Tumor MRI (4 classes) and Chest X-ray (NORMAL/PNEUMONIA)', color: 'from-orange-500 to-amber-500' },
   { icon: FlaskConical, title: 'Imbalance Research', desc: 'Weighted sampling, focal loss, and augmentation experiments documented', color: 'from-red-500 to-rose-500' },
   { icon: Shield, title: 'Secure & Private', desc: 'Row-Level Security ensures your analysis history is only visible to you', color: 'from-indigo-500 to-violet-500' },
 ]
@@ -64,7 +64,7 @@ export default function LandingPage() {
             className="text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed"
             variants={fadeUp} initial="hidden" animate="visible" transition={{ duration: 0.5, delay: 0.2 }}
           >
-            Compare ResNet50, VGG16, and Custom CNNs on real brain tumor MRI and skin lesion datasets.
+              Use separate research classifiers for brain MRI and chest X-ray images.
             Visualize predictions with Grad-CAM explainability.
           </motion.p>
 

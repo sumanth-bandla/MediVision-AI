@@ -25,7 +25,12 @@ async def compare_models(user: dict = Depends(get_current_user)):
     result = []
     for m in metas:
         entry = dict(m)
-        history_path = HISTORY_DIR / f"{m['name']}_history.json"
+        history_filename = (
+            f"{m['name']}_chest_xray_history.json"
+            if m["name"] == "ChestXRayResNet50"
+            else f"{m['name']}_history.json"
+        )
+        history_path = HISTORY_DIR / history_filename
         if history_path.exists():
             with open(history_path) as f:
                 entry["training_history"] = json.load(f)
@@ -38,7 +43,12 @@ async def model_training_history(
     model_name: str,
     user: dict = Depends(get_current_user),
 ):
-    history_path = HISTORY_DIR / f"{model_name}_history.json"
+    history_filename = (
+        f"{model_name}_chest_xray_history.json"
+        if model_name == "ChestXRayResNet50"
+        else f"{model_name}_history.json"
+    )
+    history_path = HISTORY_DIR / history_filename
     if not history_path.exists():
         return {"history": [], "message": "No training history found. Train the model first."}
     with open(history_path) as f:

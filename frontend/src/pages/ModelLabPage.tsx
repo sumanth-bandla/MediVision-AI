@@ -12,7 +12,7 @@ import {
 import type { ModelComparison, TrainingHistory } from '../types'
 
 const MODEL_COLORS: Record<string, string> = {
-  ResNet50: '#0ea5e9', VGG16: '#a855f7', CustomCNN: '#10b981'
+  ResNet50: '#0ea5e9', VGG16: '#a855f7', CustomCNN: '#10b981', ChestXRayResNet50: '#f59e0b'
 }
 
 const METRICS = [
@@ -72,7 +72,7 @@ export default function ModelLabPage() {
         <h1 className="text-3xl font-bold text-slate-100 flex items-center gap-3">
           <FlaskConical className="text-electric-400" size={28} /> Model Comparison Lab
         </h1>
-        <p className="text-slate-400 mt-1">Compare ResNet50, VGG16, and Custom CNN on the Brain Tumor MRI dataset</p>
+        <p className="text-slate-400 mt-1">Compare task-specific models for brain MRI and chest X-ray research</p>
       </div>
 
       {isLoading ? (
@@ -89,7 +89,7 @@ export default function ModelLabPage() {
       ) : (
         <>
           {/* Model cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
             {models.map((m, i) => (
               <motion.div
                 key={m.model_name}

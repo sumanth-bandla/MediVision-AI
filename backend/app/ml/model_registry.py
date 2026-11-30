@@ -42,6 +42,40 @@ SKIN_LABELS = {
     "vasc": "Vascular Lesion",
 }
 
+CHEST_XRAY_CLASSES = ["NORMAL", "PNEUMONIA"]
+CHEST_XRAY_LABELS = {"NORMAL": "Normal", "PNEUMONIA": "Pneumonia"}
+
+MODEL_SPECS = {
+    "ResNet50": {
+        "display_name": "ResNet-50 · Brain MRI",
+        "dataset": "Brain Tumor MRI",
+        "classes": BRAIN_TUMOR_CLASSES,
+        "checkpoint": "ResNet50_brain_tumor_best.pt",
+        "architecture": "ResNet50",
+    },
+    "VGG16": {
+        "display_name": "VGG-16 · Brain MRI",
+        "dataset": "Brain Tumor MRI",
+        "classes": BRAIN_TUMOR_CLASSES,
+        "checkpoint": "VGG16_brain_tumor_best.pt",
+        "architecture": "VGG16",
+    },
+    "CustomCNN": {
+        "display_name": "Custom CNN · Brain MRI",
+        "dataset": "Brain Tumor MRI",
+        "classes": BRAIN_TUMOR_CLASSES,
+        "checkpoint": "CustomCNN_brain_tumor_best.pt",
+        "architecture": "CustomCNN",
+    },
+    "ChestXRayResNet50": {
+        "display_name": "ResNet-50 · Chest X-ray",
+        "dataset": "Chest X-ray",
+        "classes": CHEST_XRAY_CLASSES,
+        "checkpoint": "ChestXRayResNet50_chest_xray_best.pt",
+        "architecture": "ResNet50",
+    },
+}
+
 DISCLAIMER = (
     "RESEARCH AND EDUCATION ONLY. This AI prediction is not a clinical diagnosis "
     "and must not be used for medical decision-making. AI confidence does not equal "
@@ -132,7 +166,7 @@ class GradCAM:
 
 
 def _get_target_layer(model: nn.Module, model_name: str) -> nn.Module:
-    if model_name == "ResNet50":
+    if model_name in {"ResNet50", "ChestXRayResNet50"}:
         return model.layer4[-1]
     elif model_name == "VGG16":
         return model.features[-1]
@@ -156,7 +190,9 @@ def _overlay_heatmap(original: Image.Image, cam: np.ndarray) -> Image.Image:
 
 # ─── Registry ────────────────────────────────────────────────────────────────
 class ModelRegistry:
-    """Loads and caches all three models. Thread-safe for inference."""
+    """Loads task-specific models and serves inference/Grad-CAM."""
+
+    model_names = tuple(MODEL_SPECS)
 
     def __init__(self):
         self.device = self._resolve_device()
@@ -172,8 +208,8 @@ class ModelRegistry:
 
     def load_all(self):
         """Load all available model checkpoints."""
-        for name in ["ResNet50", "VGG16", "CustomCNN"]:
-            ckpt = settings.CHECKPOINT_DIR / f"{name}_brain_tumor_best.pt"
+        for name, spec in MODEL_SPECS.items():
+            ckpt = settings.CHECKPOINT_DIR / spec["checkpoint"]
             if ckpt.exists():
                 self._load_model(name, ckpt)
             else:
@@ -182,10 +218,11 @@ class ModelRegistry:
     def _load_model(self, name: str, checkpoint_path: Path):
         try:
             checkpoint = torch.load(checkpoint_path, map_location=self.device)
-            num_classes = checkpoint.get("num_classes", 4)
-            classes = checkpoint.get("classes", BRAIN_TUMOR_CLASSES)
+            spec = MODEL_SPECS[name]
+            num_classes = checkpoint.get("num_classes", len(spec["classes"]))
+            classes = checkpoint.get("classes", spec["classes"])
 
-            model = self._build_model(name, num_classes)
+            model = self._build_model(spec["architecture"], num_classes)
             model.load_state_dict(checkpoint["model_state_dict"])
             model.to(self.device)
             model.eval()
@@ -194,7 +231,7 @@ class ModelRegistry:
             self._metadata[name] = {
                 "name": name,
                 "id": str(uuid.uuid4()),
-                "display_name": {"ResNet50": "ResNet-50", "VGG16": "VGG-16", "CustomCNN": "Custom CNN"}[name],
+                "display_name": spec["display_name"],
                 "description": checkpoint.get("description", ""),
                 "status": "ready",
                 "accuracy": checkpoint.get("val_accuracy", 0.0),
@@ -206,7 +243,7 @@ class ModelRegistry:
                 "inference_time_ms": None,
                 "model_size_mb": checkpoint_path.stat().st_size / (1024 * 1024),
                 "num_parameters": sum(p.numel() for p in model.parameters()),
-                "dataset": "Brain Tumor MRI",
+                "dataset": checkpoint.get("dataset", spec["dataset"]),
                 "num_classes": num_classes,
                 "classes": classes,
                 "created_at": checkpoint.get("created_at", ""),
@@ -251,20 +288,21 @@ class ModelRegistry:
     def get_metadata(self, name: str) -> dict:
         if name not in self._metadata:
             # Return stub for unloaded models
+            spec = MODEL_SPECS[name]
             return {
                 "name": name,
                 "id": str(uuid.uuid4()),
-                "display_name": {"ResNet50": "ResNet-50", "VGG16": "VGG-16", "CustomCNN": "Custom CNN"}.get(name, name),
+                "display_name": spec["display_name"],
                 "description": "Model not yet trained. Run training pipeline first.",
                 "status": "unavailable",
                 "accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1_score": 0.0,
-                "dataset": "Brain Tumor MRI", "num_classes": 4, "classes": BRAIN_TUMOR_CLASSES,
+                "dataset": spec["dataset"], "num_classes": len(spec["classes"]), "classes": spec["classes"],
                 "created_at": "",
             }
         return self._metadata[name]
 
     def all_metadata(self) -> list[dict]:
-        return [self.get_metadata(n) for n in ["ResNet50", "VGG16", "CustomCNN"]]
+        return [self.get_metadata(name) for name in MODEL_SPECS]
 
     def is_loaded(self, name: str) -> bool:
         return name in self._models
@@ -296,7 +334,12 @@ class ModelRegistry:
         pred_idx = int(probs.argmax())
         pred_class = classes[pred_idx]
 
-        label_map = BRAIN_TUMOR_LABELS if "Brain Tumor" in dataset else SKIN_LABELS
+        if "Brain Tumor" in dataset:
+            label_map = BRAIN_TUMOR_LABELS
+        elif "Chest X-ray" in dataset:
+            label_map = CHEST_XRAY_LABELS
+        else:
+            label_map = SKIN_LABELS
         pred_label = label_map.get(pred_class, pred_class)
 
         result = {

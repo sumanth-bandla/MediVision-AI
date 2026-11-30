@@ -121,16 +121,29 @@ python -m pytest
 
 ## Models and datasets
 
-The classifier currently supports brain MRI images. Uploads may use JPEG, PNG, BMP, TIFF, WEBP, or GIF, up to the configured 20 MB limit. Other file types and unrelated images are not supported for meaningful classification.
+Image analysis has two separate tasks and models:
 
-Raw datasets and trained checkpoints are intentionally excluded from Git. Provide the brain tumor dataset in the expected `archive/Training` and `archive/Testing` layout, then train the models from the project root:
+- **Brain MRI:** ResNet-50 predicts glioma, meningioma, no tumor, or pituitary tumor using the brain MRI dataset.
+- **Chest X-ray:** a separate ResNet-50 predicts NORMAL or PNEUMONIA using the chest X-ray dataset.
+
+These classifiers only support their matching image type. They are research models and are not clinically validated.
+
+JPEG, PNG, BMP, TIFF, WEBP, and GIF uploads are accepted up to the configured 20 MB limit. Raw datasets and trained checkpoints are intentionally excluded from Git. Train the brain MRI model from the project root:
 
 ```powershell
 $env:DATASET_ROOT = 'C:\path\to\archive'
+$env:MODEL_NAMES = 'ResNet50'
 python ml/training/train_all.py
 ```
 
-Training all three models can take several hours, depending on the machine. Checkpoints are written to `ml/checkpoints/`; restart the backend after training so it loads them. Without compatible checkpoints, the analysis endpoint cannot make predictions.
+Train the chest X-ray model separately:
+
+```powershell
+$env:CHEST_XRAY_DATASET_ROOT = 'C:\path\to\chest_xray'
+python ml/training/train_chest_xray.py
+```
+
+The chest X-ray folder must contain `train/` and `test/`, each with `NORMAL/` and `PNEUMONIA/` subfolders. Checkpoints are saved under `ml/checkpoints/`. Restart the backend after training. Until the matching checkpoint exists, that image task cannot run inference.
 
 ## Troubleshooting
 

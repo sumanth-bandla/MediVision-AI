@@ -10,7 +10,7 @@ export interface User {
 
 export interface Model {
   id: string
-  name: 'ResNet50' | 'VGG16' | 'CustomCNN'
+  name: 'ResNet50' | 'VGG16' | 'CustomCNN' | 'ChestXRayResNet50'
   display_name: string
   description: string
   status: 'ready' | 'training' | 'unavailable'

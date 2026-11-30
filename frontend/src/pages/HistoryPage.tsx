@@ -74,6 +74,7 @@ export default function HistoryPage() {
             <option value="ResNet50">ResNet50</option>
             <option value="VGG16">VGG16</option>
             <option value="CustomCNN">Custom CNN</option>
+            <option value="ChestXRayResNet50">Chest X-ray ResNet50</option>
           </select>
         </div>
         <input

@@ -10,13 +10,15 @@ import type { AnalysisResult } from '../types'
 
 const CLASS_COLORS: Record<string, string> = {
   glioma: '#0ea5e9', meningioma: '#a855f7', notumor: '#10b981', pituitary: '#f59e0b',
-  nv: '#06b6d4', mel: '#8b5cf6', bkl: '#f97316', bcc: '#ef4444', akiec: '#84cc16', df: '#ec4899', vasc: '#14b8a6'
+  nv: '#06b6d4', mel: '#8b5cf6', bkl: '#f97316', bcc: '#ef4444', akiec: '#84cc16', df: '#ec4899', vasc: '#14b8a6',
+  NORMAL: '#10b981', PNEUMONIA: '#f59e0b',
 }
 
 export default function AnalyzePage() {
+  const [imageType, setImageType] = useState<'brain_mri' | 'chest_xray'>('brain_mri')
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const selectedModel = 'ResNet50'
+  const modelName = imageType === 'brain_mri' ? 'ResNet50' : 'ChestXRayResNet50'
   const [analyzing, setAnalyzing] = useState(false)
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -68,7 +70,7 @@ export default function AnalyzePage() {
 
     const form = new FormData()
     form.append('file', file)
-    form.append('model_name', selectedModel)
+    form.append('model_name', modelName)
     form.append('save', 'true')
 
     try {
@@ -94,12 +96,37 @@ export default function AnalyzePage() {
     <div className="p-6 lg:p-8 space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-slate-100">Analyze Image</h1>
-        <p className="text-slate-400 mt-1">Upload a brain MRI for the brain tumor research classifier</p>
+        <p className="text-slate-400 mt-1">Choose the matching image type so the app uses its dedicated classifier.</p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         {/* Upload + Config */}
         <div className="space-y-5">
+          <div className="glass-card p-5">
+            <p className="text-sm font-medium text-slate-300 mb-3">Image type</p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                aria-pressed={imageType === 'brain_mri'}
+                onClick={() => { setImageType('brain_mri'); setResult(null); setError(null) }}
+                className={`btn-secondary ${imageType === 'brain_mri' ? 'border-cyan-400 text-cyan-200' : ''}`}
+              >
+                Brain MRI
+              </button>
+              <button
+                type="button"
+                aria-pressed={imageType === 'chest_xray'}
+                onClick={() => { setImageType('chest_xray'); setResult(null); setError(null) }}
+                className={`btn-secondary ${imageType === 'chest_xray' ? 'border-cyan-400 text-cyan-200' : ''}`}
+              >
+                Chest X-ray
+              </button>
+            </div>
+            <p className="mt-3 text-xs text-slate-500">
+              Brain MRI: glioma, meningioma, no tumor, or pituitary. Chest X-ray: normal or pneumonia.
+            </p>
+          </div>
+
           {/* Drop zone */}
           <div
             {...getRootProps()}
@@ -125,11 +152,11 @@ export default function AnalyzePage() {
               <div>
                 <Upload size={40} className={`mx-auto mb-3 ${isDragActive ? 'text-electric-400' : 'text-slate-500'}`} />
                 <p className="text-slate-300 font-medium mb-1">
-                  {isDragActive ? 'Drop it here!' : 'Drag & drop your image'}
+                  {isDragActive ? 'Drop it here!' : `Drag & drop your ${imageType === 'brain_mri' ? 'brain MRI' : 'chest X-ray'}`}
                 </p>
                 <p className="text-sm text-slate-500">or click to browse · JPG, PNG, BMP, TIFF, WEBP, GIF · max 20MB</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <span className="badge badge-blue text-xs">Brain tumor MRI</span>
+                  <span className="badge badge-blue text-xs">{imageType === 'brain_mri' ? 'Brain tumor MRI' : 'Chest X-ray'}</span>
                 </div>
               </div>
             )}
@@ -149,7 +176,7 @@ export default function AnalyzePage() {
             {analyzing ? (
               <>
                 <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full spinner" />
-                Running {selectedModel} inference…
+                Analyzing image…
               </>
             ) : (
               <><Brain size={18} /> Analyze image</>
@@ -169,7 +196,7 @@ export default function AnalyzePage() {
                 <Brain size={20} className="absolute inset-0 m-auto text-electric-400" />
               </div>
               <div className="text-center">
-                <p className="text-slate-200 font-medium">Analyzing with {selectedModel}</p>
+              <p className="text-slate-200 font-medium">Analyzing {imageType === 'brain_mri' ? 'brain MRI' : 'chest X-ray'}</p>
                 <p className="text-sm text-slate-500 mt-1">Running deep learning inference…</p>
               </div>
             </motion.div>

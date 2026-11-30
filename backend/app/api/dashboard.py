@@ -72,6 +72,17 @@ async def dataset_info(user: dict = Depends(get_current_user)):
             "total_images": 10015,
             "image_size": [224, 224],
             "balanced": False,
+        },
+        "chest_xray": {
+            "name": "Chest X-ray Dataset",
+            "num_classes": 2,
+            "classes": ["NORMAL", "PNEUMONIA"],
+            "total_images": 5856,
+            "train_images": 5216,
+            "validation_images": 16,
+            "test_images": 624,
+            "image_size": [224, 224],
+            "balanced": False,
         }
     }
 
@@ -88,5 +99,9 @@ async def class_distribution(user: dict = Depends(get_current_user)):
         "skin_lesion": {
             "nv": 6705, "mel": 1113, "bkl": 1099,
             "bcc": 514, "akiec": 327, "vasc": 142, "df": 115,
+        },
+        "chest_xray": {
+            "NORMAL": {"train": 1341, "validation": 8, "test": 234},
+            "PNEUMONIA": {"train": 3875, "validation": 8, "test": 390},
         }
     }

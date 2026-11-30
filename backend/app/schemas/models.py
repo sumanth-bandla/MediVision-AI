@@ -26,7 +26,7 @@ class ModelInfo(BaseModel):
 
 
 class AnalysisRequest(BaseModel):
-    model_name: str = Field(default="ResNet50", description="ResNet50 | VGG16 | CustomCNN")
+    model_name: str = Field(default="ResNet50", description="A model name returned by GET /api/models")
     save: bool = Field(default=False)
 
 

@@ -80,7 +80,7 @@ Frontend runs at: **http://localhost:5173**
 
 ### Step 5 — Train the AI Models
 
-> **This step trains all 3 models on your dataset. Estimated time: 1–4 hours depending on your GPU/CPU.**
+Train the brain MRI model from the project root. To train only the model used by the image-analysis page, select ResNet50:
 
 ```bash
 cd medivision-ai  # (project root)
@@ -91,15 +91,21 @@ $env:DATASET_ROOT = 'D:\tech vedh project\jan 1 project\New folder\archive'
 # Linux/Mac
 # export DATASET_ROOT=/path/to/archive
 
-# Train ResNet50 + VGG16 + Custom CNN
+# Train the brain MRI ResNet50 checkpoint
 python ml/training/train_all.py
 
-# After training, run evaluation (confusion matrix, ROC curves, etc.)
-python ml/evaluation/evaluate_all.py
+# The full architecture comparison can be trained with:
+# $env:MODEL_NAMES = 'ResNet50,VGG16,CustomCNN'
 ```
 
-Checkpoints saved to `ml/checkpoints/`
-The backend auto-loads them on next restart.
+Train the separate chest X-ray NORMAL/PNEUMONIA model:
+
+```powershell
+$env:CHEST_XRAY_DATASET_ROOT = 'D:\path\to\chest_xray'
+python ml/training/train_chest_xray.py
+```
+
+The chest dataset needs `train/` and `test/` folders, each containing `NORMAL/` and `PNEUMONIA/`. The trainer makes a reproducible validation split from `train/` because the supplied `val/` split is very small. Both models write checkpoints to `ml/checkpoints/`; restart the backend after training so it can load them.
 
 ---
 

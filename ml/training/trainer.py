@@ -144,12 +144,14 @@ def train_model(
     use_focal_loss: bool = False,
     device: Optional[torch.device] = None,
     description: str = "",
+    dataset_slug: str = "brain_tumor",
+    dataset_name: str = "Brain Tumor MRI",
 ) -> dict:
     """
     Full training pipeline. Returns best evaluation metrics.
     Saves:
-      - {model_name}_brain_tumor_best.pt  (best checkpoint)
-      - {model_name}_history.json         (epoch history)
+      - {model_name}_{dataset_slug}_best.pt  (best checkpoint)
+      - {model_name}_{dataset_slug}_history.json (epoch history)
     """
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -180,7 +182,7 @@ def train_model(
     best_val_acc = 0.0
     best_metrics: dict = {}
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
-    best_path = checkpoint_dir / f"{model_name}_brain_tumor_best.pt"
+    best_path = checkpoint_dir / f"{model_name}_{dataset_slug}_best.pt"
 
     t_start = time.time()
 
@@ -218,9 +220,10 @@ def train_model(
                 "val_roc_auc": val_metrics.get("roc_auc"),
                 "num_classes": num_classes,
                 "classes": loaders["classes"],
+                "dataset": dataset_name,
                 "training_time_seconds": time.time() - t_start,
                 "created_at": datetime.now(timezone.utc).isoformat(),
-                "description": description or f"{model_name} trained on Brain Tumor MRI",
+                "description": description or f"{model_name} trained on {dataset_name}",
             }, best_path)
             logger.info(f"  → Saved best checkpoint (val_acc={best_val_acc:.4f})")
 
@@ -241,7 +244,12 @@ def train_model(
     )
 
     # Save history
-    history_path = checkpoint_dir / f"{model_name}_history.json"
+    history_filename = (
+        f"{model_name}_history.json"
+        if dataset_slug == "brain_tumor"
+        else f"{model_name}_{dataset_slug}_history.json"
+    )
+    history_path = checkpoint_dir / history_filename
     with open(history_path, "w") as f:
         json.dump(history, f, indent=2)
 

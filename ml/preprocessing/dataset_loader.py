@@ -202,6 +202,81 @@ def create_brain_tumor_loaders(
     }
 
 
+def create_chest_xray_loaders(
+    dataset_root: str | Path,
+    batch_size: int = 16,
+    image_size: int = 224,
+    num_workers: int = 0,
+    val_split: float = 0.15,
+    seed: int = 42,
+) -> dict:
+    """Create train/validation/test loaders for the NORMAL/PNEUMONIA X-ray set."""
+    from torchvision.datasets import ImageFolder
+
+    root = Path(dataset_root)
+    train_root, test_root = root / "train", root / "test"
+    if not train_root.is_dir() or not test_root.is_dir():
+        raise FileNotFoundError(
+            f"Expected train/ and test/ folders under the chest X-ray dataset: {root}"
+        )
+
+    train_transform = transforms.Compose([
+        transforms.Resize((image_size + 24, image_size + 24)),
+        transforms.RandomCrop(image_size),
+        transforms.RandomRotation(degrees=7),
+        transforms.ColorJitter(brightness=0.1, contrast=0.1),
+        transforms.ToTensor(),
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ])
+    val_transform = get_val_transform(image_size)
+
+    train_base = ImageFolder(train_root)
+    val_base = ImageFolder(train_root, transform=val_transform)
+    test_ds = ImageFolder(test_root, transform=val_transform)
+    classes = train_base.classes
+    if classes != val_base.classes or classes != test_ds.classes:
+        raise ValueError("Train and test folders must contain the same X-ray class names.")
+    if set(classes) != {"NORMAL", "PNEUMONIA"}:
+        raise ValueError(f"Expected NORMAL and PNEUMONIA folders, found: {classes}")
+
+    # Stratify validation so both labels are represented, and keep at least
+    # one training image in each class.
+    generator = torch.Generator().manual_seed(seed)
+    train_indices, val_indices = [], []
+    for class_idx in range(len(classes)):
+        indices = [i for i, (_, label) in enumerate(train_base.samples) if label == class_idx]
+        if len(indices) < 2:
+            raise ValueError(f"Need at least two training images for class {classes[class_idx]}.")
+        order = torch.randperm(len(indices), generator=generator).tolist()
+        class_val_count = min(len(indices) - 1, max(1, round(len(indices) * val_split)))
+        val_indices.extend(indices[i] for i in order[:class_val_count])
+        train_indices.extend(indices[i] for i in order[class_val_count:])
+    n_train, n_val = len(train_indices), len(val_indices)
+    train_subset = torch.utils.data.Subset(train_base, train_indices)
+    val_subset = torch.utils.data.Subset(train_base, val_indices)
+    train_ds = SubsetWithTransform(train_subset, train_transform)
+    val_ds = torch.utils.data.Subset(val_base, val_subset.indices)
+
+    train_counts = Counter(train_base.samples[index][1] for index in train_subset.indices)
+    total = sum(train_counts.values())
+    class_weights = torch.tensor(
+        [total / (len(classes) * max(train_counts.get(i, 0), 1)) for i in range(len(classes))],
+        dtype=torch.float32,
+    )
+
+    return {
+        "train": DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers),
+        "val": DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers),
+        "test": DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers),
+        "classes": classes,
+        "class_counts": {classes[i]: train_counts.get(i, 0) for i in range(len(classes))},
+        "class_weights": class_weights,
+        "n_train": n_train,
+        "n_val": n_val,
+        "n_test": len(test_ds),
+    }
+
+
 class SubsetWithTransform(Dataset):
     """Applies a transform to a Subset without altering the base dataset."""
     def __init__(self, subset, transform):

@@ -17,6 +17,7 @@ Options (env vars or CLI):
   LR             — learning rate (default: 0.0001)
   USE_FOCAL      — use focal loss for imbalance experiment (0/1, default: 0)
   USE_WEIGHTED   — use weighted sampler (0/1, default: 0)
+  MODEL_NAMES    — comma-separated model list (default: all three)
 """
 import os
 import sys
@@ -45,6 +46,9 @@ def main():
     lr = float(os.environ.get("LR", "0.0001"))
     use_focal = os.environ.get("USE_FOCAL", "0") == "1"
     use_weighted = os.environ.get("USE_WEIGHTED", "0") == "1"
+    selected_models = [name.strip() for name in os.environ.get(
+        "MODEL_NAMES", "ResNet50,VGG16,CustomCNN"
+    ).split(",") if name.strip()]
 
     logger.info(f"Dataset: {dataset_root}")
     logger.info(f"Checkpoints: {checkpoint_dir}")
@@ -86,14 +90,19 @@ def main():
     # ── Train all models ──────────────────────────────────────────────────────
     all_results = {}
 
-    for model_name, model_fn in [
-        ("ResNet50", lambda: build_resnet50(num_classes)),
-        ("VGG16",    lambda: build_vgg16(num_classes)),
-        ("CustomCNN", lambda: build_custom_cnn(num_classes)),
-    ]:
+    model_factories = {
+        "ResNet50": lambda: build_resnet50(num_classes),
+        "VGG16": lambda: build_vgg16(num_classes),
+        "CustomCNN": lambda: build_custom_cnn(num_classes),
+    }
+    unknown_models = sorted(set(selected_models) - model_factories.keys())
+    if unknown_models:
+        raise ValueError(f"Unknown model(s): {', '.join(unknown_models)}")
+
+    for model_name in selected_models:
         logger.info(f"\n{'='*60}")
         logger.info(f"Training {model_name}…")
-        model = model_fn()
+        model = model_factories[model_name]()
 
         result = train_model(
             model=model,
@@ -107,6 +116,8 @@ def main():
             class_weights=class_weights if use_weighted else None,
             use_focal_loss=use_focal,
             device=device,
+            dataset_slug="brain_tumor",
+            dataset_name="Brain Tumor MRI",
         )
         all_results[model_name] = result
         logger.info(f"✓ {model_name} complete — Test Acc: {result['test_metrics']['accuracy']:.4f}")
