@@ -2,12 +2,11 @@
 import { useState, useCallback } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useQuery } from '@tanstack/react-query'
-import { Upload, X, Brain, AlertTriangle, CheckCircle, ChevronDown, Info } from 'lucide-react'
-import { analyzeImage, getModels } from '../services/api'
+import { Upload, X, Brain, AlertTriangle, CheckCircle, Info } from 'lucide-react'
+import { analyzeImage } from '../services/api'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import toast from 'react-hot-toast'
-import type { AnalysisResult, Model } from '../types'
+import type { AnalysisResult } from '../types'
 
 const CLASS_COLORS: Record<string, string> = {
   glioma: '#0ea5e9', meningioma: '#a855f7', notumor: '#10b981', pituitary: '#f59e0b',
@@ -17,16 +16,11 @@ const CLASS_COLORS: Record<string, string> = {
 export default function AnalyzePage() {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const [selectedModel, setSelectedModel] = useState<string>('ResNet50')
+  const selectedModel = 'ResNet50'
   const [analyzing, setAnalyzing] = useState(false)
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
-
-  const { data: models, isLoading: modelsLoading, isError: modelsFailed } = useQuery({
-    queryKey: ['models'],
-    queryFn: () => getModels().then(r => r.data)
-  })
 
   const onDrop = useCallback((accepted: File[]) => {
     const f = accepted[0]
@@ -96,8 +90,6 @@ export default function AnalyzePage() {
       })).sort((a, b) => b.value - a.value)
     : []
 
-  const availableModels = models?.filter((m: Model) => m.status === 'ready') || []
-
   return (
     <div className="p-6 lg:p-8 space-y-8">
       <div>
@@ -117,32 +109,6 @@ export default function AnalyzePage() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
         {/* Upload + Config */}
         <div className="space-y-5">
-          {/* Model select */}
-          <div className="glass-card p-5">
-            <label className="text-sm font-medium text-slate-300 block mb-3">Select AI Model</label>
-            <div className="relative">
-              <select
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                className="input-field appearance-none pr-10"
-                disabled={analyzing || availableModels.length === 0}
-              >
-                {availableModels.map((m: Model) => (
-                  <option key={m.id} value={m.name}>{m.display_name} — Acc: {(m.accuracy * 100).toFixed(1)}%</option>
-                ))}
-              </select>
-              <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-            </div>
-            {modelsFailed && (
-              <p className="mt-3 text-sm text-red-300">Could not load model status. Check that the backend is running and try again.</p>
-            )}
-            {!modelsLoading && !modelsFailed && availableModels.length === 0 && (
-              <p className="mt-3 text-sm text-amber-300">
-                No trained model checkpoints are installed. Add a trained brain MRI checkpoint before running predictions.
-              </p>
-            )}
-          </div>
-
           {/* Drop zone */}
           <div
             {...getRootProps()}
@@ -186,7 +152,7 @@ export default function AnalyzePage() {
 
           <button
             onClick={runAnalysis}
-            disabled={!file || analyzing || availableModels.length === 0}
+            disabled={!file || analyzing}
             className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {analyzing ? (
@@ -195,7 +161,7 @@ export default function AnalyzePage() {
                 Running {selectedModel} inference…
               </>
             ) : (
-              <><Brain size={18} /> Analyze with {selectedModel}</>
+              <><Brain size={18} /> Analyze image</>
             )}
           </button>
         </div>
