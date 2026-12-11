@@ -96,8 +96,7 @@ class MedicalImageDataset(Dataset):
         try:
             image = Image.open(path).convert("RGB")
         except Exception as e:
-            logger.warning(f"Failed to open {path}: {e} — returning black image")
-            image = Image.new("RGB", (224, 224))
+            raise RuntimeError(f"Corrupt or unreadable training image: {path}") from e
         if self.transform:
             image = self.transform(image)
         return image, label
@@ -152,10 +151,18 @@ def create_brain_tumor_loaders(
         raise FileNotFoundError(f"Training directory not found: {train_dir}")
 
     classes = sorted([d.name for d in train_dir.iterdir() if d.is_dir()])
+    expected_classes = ["glioma", "meningioma", "notumor", "pituitary"]
+    if classes != expected_classes:
+        raise ValueError(
+            f"Expected brain MRI class folders {expected_classes}; found {classes}. "
+            "Use the documented class names and normalize no-tumor to notumor."
+        )
     logger.info(f"Classes: {classes}")
 
     # Full training set (no transform yet)
     full_train = MedicalImageDataset(train_dir, transform=None, class_names=classes)
+    if not full_train.samples:
+        raise ValueError(f"No supported brain MRI image files found under {train_dir}.")
     n = len(full_train)
     n_val = int(n * val_split)
     n_train = n - n_val
@@ -169,6 +176,8 @@ def create_brain_tumor_loaders(
     train_ds = SubsetWithTransform(train_subset, get_train_transform(image_size, augment=True))
     val_ds = SubsetWithTransform(val_subset, get_val_transform(image_size))
     test_ds = MedicalImageDataset(test_dir, transform=get_val_transform(image_size), class_names=classes)
+    if not test_ds.samples:
+        raise ValueError(f"No supported brain MRI test images found under {test_dir}.")
 
     # Sampler
     sampler = None
@@ -238,6 +247,10 @@ def create_chest_xray_loaders(
         raise ValueError("Train and test folders must contain the same X-ray class names.")
     if set(classes) != {"NORMAL", "PNEUMONIA"}:
         raise ValueError(f"Expected NORMAL and PNEUMONIA folders, found: {classes}")
+    if any(not any(label == class_idx for _, label in train_base.samples) for class_idx in range(2)):
+        raise ValueError("Both chest X-ray training classes must contain images.")
+    if any(not any(label == class_idx for _, label in test_ds.samples) for class_idx in range(2)):
+        raise ValueError("Both chest X-ray test classes must contain images.")
 
     # Stratify validation so both labels are represented, and keep at least
     # one training image in each class.

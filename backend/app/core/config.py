@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     SUPABASE_SECRET_KEY: str = ""
     SUPABASE_JWKS_URL: str = ""
 
+    # Optional third-party visual observations (not classifier predictions)
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS: int = 60
+
     # ML
     CHECKPOINT_DIR: Path = Path(__file__).parent.parent.parent.parent / "ml" / "checkpoints"
     TEMP_UPLOAD_DIR: Path = Path(tempfile.gettempdir()) / "medivision_uploads"

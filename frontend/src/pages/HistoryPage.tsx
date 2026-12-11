@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { History, Search, Trash2, FileText, ChevronRight, Filter } from 'lucide-react'
-import { getHistory, deleteHistoryItem, generateReport } from '../services/api'
+import { getHistory, getObservationHistory, deleteHistoryItem, generateReport } from '../services/api'
 import toast from 'react-hot-toast'
 import type { AnalysisResult } from '../types'
 import { getClassifierLabel } from '../utils/medicalLabels'
@@ -19,6 +19,10 @@ export default function HistoryPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['history', page, modelFilter],
     queryFn: () => getHistory({ page, limit: 10, model: modelFilter !== 'all' ? modelFilter : undefined }).then(r => r.data)
+  })
+  const { data: observationData, isError: observationHistoryError } = useQuery({
+    queryKey: ['observation-history'],
+    queryFn: () => getObservationHistory({ page: 1, limit: 10 }).then(r => r.data),
   })
 
   const deleteMut = useMutation({
@@ -145,6 +149,44 @@ export default function HistoryPage() {
           </div>
         )}
       </div>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-xl font-semibold text-slate-200">AI visual observations</h2>
+          <p className="text-sm text-slate-500">Separate provider-generated notes; not classifier predictions.</p>
+        </div>
+        {observationHistoryError ? (
+          <div role="status" className="glass-card p-4 text-sm text-amber-200">
+            Observation history is unavailable. Apply the latest Supabase schema and configure the backend database key.
+          </div>
+        ) : observationData?.items?.length ? (
+          <div className="space-y-3">
+            {observationData.items.map((item: {
+              id: string
+              scan_type: string
+              original_filename: string
+              model_name: string
+              result: { summary: string; image_quality: string }
+              created_at: string
+              disclaimer: string
+            }) => (
+              <article key={item.id} className="glass-card p-5 space-y-2">
+                <div className="flex flex-wrap justify-between gap-2 text-sm">
+                  <span className="text-slate-200">{item.original_filename}</span>
+                  <span className="badge badge-blue">{item.scan_type === 'chest_xray' ? 'Chest X-ray' : 'Brain MRI'}</span>
+                </div>
+                <p className="text-sm text-slate-300">{item.result.summary}</p>
+                <p className="text-xs text-slate-500">
+                  Image quality: {item.result.image_quality} · {item.model_name} · {new Date(item.created_at).toLocaleString()}
+                </p>
+                <p className="text-xs text-amber-200/70">{item.disclaimer}</p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="glass-card p-5 text-sm text-slate-500">No saved visual observations yet.</div>
+        )}
+      </section>
 
       {/* Pagination */}
       {data && data.total > 10 && (

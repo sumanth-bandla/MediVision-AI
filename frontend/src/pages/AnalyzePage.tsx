@@ -1,12 +1,12 @@
 // src/pages/AnalyzePage.tsx
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Upload, X, Brain, AlertTriangle, CheckCircle, Info } from 'lucide-react'
-import { analyzeImage } from '../services/api'
+import { analyzeImage, analyzeImageObservations, getApiAssetUrl, getModelStatus, saveAnalysisToHistory } from '../services/api'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import toast from 'react-hot-toast'
-import type { AnalysisResult } from '../types'
+import type { AnalysisResult, VisualObservationResult } from '../types'
 import { getClassifierLabel } from '../utils/medicalLabels'
 
 const CLASS_COLORS: Record<string, string> = {
@@ -20,11 +20,37 @@ export default function AnalyzePage() {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState(false)
+  const [gradcamError, setGradcamError] = useState(false)
   const modelName = imageType === 'brain_mri' ? 'ResNet50' : 'ChestXRayResNet50'
   const [analyzing, setAnalyzing] = useState(false)
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [savedAnalysisId, setSavedAnalysisId] = useState<string | null>(null)
+  const [savingAnalysisId, setSavingAnalysisId] = useState<string | null>(null)
+  const [modelStatus, setModelStatus] = useState<Record<string, { status: string; reason?: string }>>({})
+  const [visionAvailable, setVisionAvailable] = useState(false)
+  const [visionReason, setVisionReason] = useState<string | null>(null)
+  const [visionAnalyzing, setVisionAnalyzing] = useState(false)
+  const [visionError, setVisionError] = useState<string | null>(null)
+  const [observations, setObservations] = useState<VisualObservationResult | null>(null)
+
+  useEffect(() => {
+    const loadStatus = async () => {
+      try {
+        const { data } = await getModelStatus()
+        setVisionAvailable(Boolean(data.vision_observations?.configured))
+        setVisionReason(data.vision_observations?.reason || null)
+        setModelStatus(Object.fromEntries(
+          data.models.map((model: { name: string; status: string; reason?: string }) =>
+            [model.name, { status: model.status, reason: model.reason }]
+          )
+        ))
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not check model availability')
+      }
+    }
+    void loadStatus()
+  }, [])
 
   const onDrop = useCallback((accepted: File[]) => {
     const f = accepted[0]
@@ -33,9 +59,13 @@ export default function AnalyzePage() {
     setFile(f)
     setPreview(URL.createObjectURL(f))
     setPreviewError(false)
+    setGradcamError(false)
     setResult(null)
     setError(null)
-    setSaved(false)
+    setObservations(null)
+    setVisionError(null)
+    setGradcamError(false)
+    setSavedAnalysisId(null)
   }, [preview])
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -61,8 +91,12 @@ export default function AnalyzePage() {
     setFile(null)
     setPreview(null)
     setPreviewError(false)
+    setGradcamError(false)
     setResult(null)
     setError(null)
+    setObservations(null)
+    setVisionError(null)
+    setSavedAnalysisId(null)
   }
 
   const selectImageType = (nextType: 'brain_mri' | 'chest_xray') => {
@@ -72,9 +106,31 @@ export default function AnalyzePage() {
     setFile(null)
     setPreview(null)
     setPreviewError(false)
+    setGradcamError(false)
     setResult(null)
     setError(null)
-    setSaved(false)
+    setObservations(null)
+    setVisionError(null)
+    setSavedAnalysisId(null)
+  }
+
+  const saveResult = async (analysisId: string) => {
+    setSavingAnalysisId(analysisId)
+    try {
+      const { data } = await saveAnalysisToHistory(analysisId)
+      setSavedAnalysisId(analysisId)
+      setResult((current) => current?.id === analysisId
+        ? { ...current, ...data }
+        : current)
+      toast.success('Analysis saved to history')
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Could not save this result. Please retry.'
+      setResult((current) => current?.id === analysisId
+        ? { ...current, history_saved: false, history_status: 'failed', history_message: message }
+        : current)
+    } finally {
+      setSavingAnalysisId((current) => current === analysisId ? null : current)
+    }
   }
 
   const runAnalysis = async () => {
@@ -82,7 +138,10 @@ export default function AnalyzePage() {
     setAnalyzing(true)
     setError(null)
     setResult(null)
-    setSaved(false)
+    setObservations(null)
+    setVisionError(null)
+    setGradcamError(false)
+    setSavedAnalysisId(null)
 
     const form = new FormData()
     form.append('file', file)
@@ -90,14 +149,36 @@ export default function AnalyzePage() {
     form.append('save', 'true')
 
     try {
-      const { data } = await analyzeImage(form)
+      const { data } = await analyzeImage(form, modelName)
       setResult(data)
-      setSaved(true)
-      toast.success('Analysis saved to history')
+      if (data.history_status === 'pending') {
+        void saveResult(data.id)
+      } else if (data.history_saved) {
+        setSavedAnalysisId(data.id)
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Analysis failed. Please try again.')
     } finally {
       setAnalyzing(false)
+    }
+  }
+
+  const runVisualObservations = async () => {
+    if (!file) return
+    setVisionAnalyzing(true)
+    setVisionError(null)
+    const form = new FormData()
+    form.append('file', file)
+    form.append('scan_type', imageType)
+    try {
+      const { data } = await analyzeImageObservations(form)
+      setObservations(data)
+      if (data.history_saved) toast.success('Visual observations saved to history')
+      else toast.error(data.history_message)
+    } catch (e: unknown) {
+      setVisionError(e instanceof Error ? e.message : 'Visual observations failed. Please retry.')
+    } finally {
+      setVisionAnalyzing(false)
     }
   }
 
@@ -144,7 +225,7 @@ export default function AnalyzePage() {
               Brain MRI: glioma, meningioma, no tumor, or pituitary. Chest X-ray: normal or pneumonia.
             </p>
             <p className="mt-2 text-xs text-amber-200/70">
-              Upload only the scan type selected above. Other photos or scan types are outside this research model’s supported data and may produce meaningless results.
+              Select the matching scan type. The API rejects clear filename mismatches, but cannot reliably identify modality from arbitrary JPEG/PNG pixels; verify the image before analysis.
             </p>
           </div>
 
@@ -193,12 +274,34 @@ export default function AnalyzePage() {
           {error && (
             <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-300">
               <AlertTriangle size={16} className="flex-shrink-0" /> {error}
+              {file && (
+                <button
+                  type="button"
+                  onClick={runAnalysis}
+                  disabled={analyzing}
+                  className="ml-auto rounded-lg border border-red-400/30 px-3 py-1 text-xs text-red-200 hover:bg-red-400/10"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
+
+          {modelStatus[modelName] && (
+            <div className={`rounded-xl border p-3 text-xs ${
+              modelStatus[modelName].status === 'ready'
+                ? 'border-emerald-400/30 bg-emerald-400/5 text-emerald-300'
+                : 'border-amber-400/30 bg-amber-400/5 text-amber-200'
+            }`}>
+              {modelStatus[modelName].status === 'ready'
+                ? 'Selected model is ready.'
+                : modelStatus[modelName].reason || 'Selected model is unavailable.'}
             </div>
           )}
 
           <button
             onClick={runAnalysis}
-            disabled={!file || analyzing}
+            disabled={!file || analyzing || modelStatus[modelName]?.status === 'unavailable'}
             className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {analyzing ? (
@@ -210,6 +313,74 @@ export default function AnalyzePage() {
               <><Brain size={18} /> Analyze image</>
             )}
           </button>
+
+          <div className="glass-card p-5 space-y-3">
+            <div>
+              <p className="font-medium text-slate-200">Optional AI visual observations</p>
+              <p className="text-xs text-slate-500 mt-1">
+                Separate Gemini-generated observations. This can run independently of the trained classifier.
+              </p>
+            </div>
+            {!visionAvailable && (
+              <p className="text-xs text-amber-200/80">
+                {visionReason || 'Gemini visual observations are not configured on the backend.'}
+              </p>
+            )}
+            {visionError && (
+              <div role="alert" className="flex items-center justify-between gap-3 text-sm text-red-300">
+                <span>{visionError}</span>
+                <button type="button" onClick={runVisualObservations} disabled={visionAnalyzing || !visionAvailable}
+                  className="rounded-lg border border-red-400/30 px-3 py-1 text-xs text-red-200">
+                  Retry
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={runVisualObservations}
+              disabled={!file || !visionAvailable || visionAnalyzing}
+              className="btn-secondary disabled:opacity-50"
+            >
+              {visionAnalyzing ? 'Generating observations…' : observations ? 'Regenerate observations' : 'Generate visual observations'}
+            </button>
+            {observations && (
+              <div className="space-y-3 border-t border-white/10 pt-4 text-sm">
+                <p className="text-slate-200">{observations.result.summary}</p>
+                <p className="text-xs text-slate-400">Image quality: {observations.result.image_quality}</p>
+                {[
+                  { title: 'Observations', items: observations.result.observations },
+                  { title: 'Possible abnormalities for review', items: observations.result.possible_abnormalities },
+                  { title: 'Limitations', items: observations.result.limitations },
+                ].map(({ title, items }) => (
+                  <div key={title}>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{title}</p>
+                    <ul className="mt-1 list-disc pl-5 text-slate-300">
+                      {items.map((item, index) => <li key={`${title}-${index}`}>{item}</li>)}
+                    </ul>
+                  </div>
+                ))}
+                <p className="text-xs text-amber-200/80">{observations.disclaimer}</p>
+                {!observations.history_saved && (
+                  <p className="text-xs text-amber-200">{observations.history_message}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const report = new Blob([JSON.stringify(observations, null, 2)], { type: 'application/json' })
+                    const url = URL.createObjectURL(report)
+                    const anchor = document.createElement('a')
+                    anchor.href = url
+                    anchor.download = `medivision-observations-${observations.id}.json`
+                    anchor.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                  className="text-xs text-electric-300 hover:underline"
+                >
+                  Download observation report
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Results */}
@@ -239,7 +410,9 @@ export default function AnalyzePage() {
                   <div>
                     <p className="text-sm text-slate-400 mb-1">Predicted Class</p>
                     <p className="text-2xl font-bold text-slate-100 capitalize">{result.predicted_label}</p>
-                    <p className="text-sm text-slate-500 mt-0.5">{getClassifierLabel(result.model_name)} · processed in {result.inference_time_ms.toFixed(0)} ms</p>
+                    <p className="text-sm text-slate-500 mt-0.5">
+                      {result.scan_type === 'chest_xray' ? 'Chest X-ray' : 'Brain MRI'} · {getClassifierLabel(result.model_name)} · processed in {result.inference_time_ms.toFixed(0)} ms
+                    </p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm text-slate-400 mb-1">Confidence</p>
@@ -266,25 +439,71 @@ export default function AnalyzePage() {
                 </div>
               </div>
 
-              {/* Grad-CAM */}
-              {result.gradcam_url && (
+              {/* Original image and Grad-CAM */}
+              <div className="grid grid-cols-1 gap-5">
+                <div className="glass-card p-5">
+                  <p className="text-sm font-medium text-slate-300 mb-3">Original image</p>
+                  {preview && !previewError ? (
+                    <img
+                      src={preview}
+                      alt="Original uploaded medical image"
+                      onError={() => setPreviewError(true)}
+                      className="max-h-80 w-full rounded-xl object-contain"
+                    />
+                  ) : (
+                    <p className="text-sm text-slate-500">The original image preview is no longer available.</p>
+                  )}
+                </div>
                 <div className="glass-card p-5">
                   <p className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
                     <Info size={14} className="text-electric-400" /> Grad-CAM Heatmap
                   </p>
-                  <img src={result.gradcam_url} alt="Grad-CAM" className="w-full rounded-xl" />
-                  <p className="text-xs text-slate-500 mt-2">
-                    Highlighted regions indicate where the model focused to make this prediction.
-                  </p>
+                  {result.gradcam_url && !gradcamError ? (
+                    <>
+                      <img
+                        src={getApiAssetUrl(result.gradcam_url)}
+                        alt="Grad-CAM heatmap"
+                        onError={() => setGradcamError(true)}
+                        className="max-h-80 w-full rounded-xl object-contain"
+                      />
+                      <p className="text-xs text-slate-500 mt-2">
+                        Highlighted regions indicate where the model focused; they are not proof of an abnormality.
+                      </p>
+                    </>
+                  ) : (
+                    <p role="status" className="text-sm text-slate-400">
+                      {result.gradcam_message || 'Grad-CAM is unavailable for this analysis.'}
+                    </p>
+                  )}
                 </div>
-              )}
+              </div>
 
               {/* Disclaimer */}
               <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl">
                 <p className="text-xs text-amber-200/70">{result.disclaimer}</p>
               </div>
 
-              {saved && <p className="text-sm text-emerald-300">Saved to your analysis history.</p>}
+              {savedAnalysisId === result.id ? (
+                <p role="status" className="text-sm text-emerald-300">Saved to your analysis history.</p>
+              ) : (
+                <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-200">
+                  <span>
+                    {savingAnalysisId === result.id
+                      ? 'Saving result to your history…'
+                      : result.history_message || 'Result is not saved to history yet.'}
+                  </span>
+                  {savingAnalysisId !== result.id && (
+                    <button
+                      type="button"
+                      onClick={() => void saveResult(result.id)}
+                      className="shrink-0 rounded-lg border border-amber-300/30 px-3 py-1 text-xs hover:bg-amber-300/10"
+                    >
+                      Retry save
+                    </button>
+                  )}
+                </div>
+              )}
+
             </motion.div>
           )}
 

@@ -179,12 +179,15 @@ def _get_target_layer(model: nn.Module, model_name: str) -> nn.Module:
 
 
 def _overlay_heatmap(original: Image.Image, cam: np.ndarray) -> Image.Image:
-    import cv2
-    orig_arr = np.array(original.resize((224, 224)))
-    cam_resized = cv2.resize(cam, (224, 224))
-    heatmap = cv2.applyColorMap(np.uint8(255 * cam_resized), cv2.COLORMAP_JET)
-    heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
-    overlay = cv2.addWeighted(orig_arr, 0.6, heatmap, 0.4, 0)
+    size = (224, 224)
+    base = original.convert("RGB").resize(size)
+    cam_resized = Image.fromarray(np.uint8(255 * cam), mode="L").resize(size, Image.Resampling.BILINEAR)
+    cam_arr = np.asarray(cam_resized, dtype=np.float32) / 255.0
+    base_arr = np.asarray(base, dtype=np.float32)
+    red = np.clip(255 * cam_arr, 0, 255)
+    blue = np.clip(255 * (1.0 - cam_arr), 0, 255)
+    heatmap = np.stack([red, np.zeros_like(red), blue], axis=-1)
+    overlay = np.clip(0.6 * base_arr + 0.4 * heatmap, 0, 255).astype(np.uint8)
     return Image.fromarray(overlay)
 
 
@@ -209,10 +212,13 @@ class ModelRegistry:
     def load_all(self):
         """Load all available model checkpoints."""
         for name, spec in MODEL_SPECS.items():
+            self._models.pop(name, None)
+            self._metadata.pop(name, None)
             ckpt = settings.CHECKPOINT_DIR / spec["checkpoint"]
             if ckpt.exists():
                 self._load_model(name, ckpt)
             else:
+                self._metadata.pop(name, None)
                 logger.warning(f"Checkpoint not found: {ckpt} — {name} unavailable until trained")
 
     def _load_model(self, name: str, checkpoint_path: Path):
@@ -221,11 +227,45 @@ class ModelRegistry:
             spec = MODEL_SPECS[name]
             num_classes = checkpoint.get("num_classes", len(spec["classes"]))
             classes = checkpoint.get("classes", spec["classes"])
+            if not isinstance(classes, (list, tuple)) or len(classes) != num_classes:
+                raise ValueError(
+                    f"Incompatible checkpoint metadata: num_classes={num_classes}, "
+                    f"classes={classes}"
+                )
+            if list(classes) != list(spec["classes"]):
+                raise ValueError(
+                    f"Incompatible checkpoint classes for {name}: "
+                    f"expected {list(spec['classes'])}, found {list(classes)}"
+                )
+            if num_classes != len(spec["classes"]):
+                raise ValueError(
+                    f"Checkpoint has {num_classes} outputs; {name} requires "
+                    f"{len(spec['classes'])}"
+                )
+            checkpoint_architecture = checkpoint.get("architecture")
+            compatible_architectures = {spec["architecture"]}
+            if name == "ChestXRayResNet50":
+                compatible_architectures.add(name)
+            if checkpoint_architecture and checkpoint_architecture not in compatible_architectures:
+                raise ValueError(
+                    f"Checkpoint architecture is {checkpoint_architecture}; "
+                    f"expected {spec['architecture']}"
+                )
+            image_size = checkpoint.get("image_size", 224)
+            if image_size != 224:
+                raise ValueError(f"Checkpoint input size is {image_size}; expected 224")
 
             model = self._build_model(spec["architecture"], num_classes)
             model.load_state_dict(checkpoint["model_state_dict"])
             model.to(self.device)
             model.eval()
+            with torch.inference_mode():
+                output = model(torch.zeros(1, 3, image_size, image_size, device=self.device))
+            if output.shape != (1, num_classes):
+                raise ValueError(
+                    f"Checkpoint model returned output shape {tuple(output.shape)}; "
+                    f"expected (1, {num_classes})"
+                )
 
             self._models[name] = model
             self._metadata[name] = {
@@ -250,6 +290,27 @@ class ModelRegistry:
             }
             logger.info(f"✓ Loaded {name} from {checkpoint_path}")
         except Exception as e:
+            self._models.pop(name, None)
+            spec = MODEL_SPECS[name]
+            checkpoint_path = settings.CHECKPOINT_DIR / spec["checkpoint"]
+            reason = f"Checkpoint incompatible or corrupt: {checkpoint_path.name}. {e}"
+            self._metadata[name] = {
+                "name": name,
+                "id": str(uuid.uuid4()),
+                "display_name": spec["display_name"],
+                "description": reason,
+                "status": "unavailable",
+                "reason": reason,
+                "checkpoint_path": str(checkpoint_path),
+                "accuracy": 0.0,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1_score": 0.0,
+                "dataset": spec["dataset"],
+                "num_classes": len(spec["classes"]),
+                "classes": spec["classes"],
+                "created_at": "",
+            }
             logger.error(f"Failed to load {name}: {e}")
 
     def _build_model(self, name: str, num_classes: int) -> nn.Module:
@@ -289,12 +350,19 @@ class ModelRegistry:
         if name not in self._metadata:
             # Return stub for unloaded models
             spec = MODEL_SPECS[name]
+            checkpoint_path = settings.CHECKPOINT_DIR / spec["checkpoint"]
+            reason = (
+                f"Checkpoint missing: {checkpoint_path.name}. "
+                f"Train the {spec['dataset']} model and restart the backend."
+            )
             return {
                 "name": name,
                 "id": str(uuid.uuid4()),
                 "display_name": spec["display_name"],
-                "description": "Model not yet trained. Run training pipeline first.",
+                "description": reason,
                 "status": "unavailable",
+                "reason": reason,
+                "checkpoint_path": str(checkpoint_path),
                 "accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1_score": 0.0,
                 "dataset": spec["dataset"], "num_classes": len(spec["classes"]), "classes": spec["classes"],
                 "created_at": "",
@@ -309,6 +377,19 @@ class ModelRegistry:
 
     def num_loaded(self) -> int:
         return len(self._models)
+
+    def normalize_model_name(self, name: str) -> str | None:
+        normalized = name.strip()
+        aliases = {
+            "brain_mri": "ResNet50",
+            "brain-mri": "ResNet50",
+            "brain_tumor": "ResNet50",
+            "chest_xray": "ChestXRayResNet50",
+            "chest-xray": "ChestXRayResNet50",
+            "ChestXRay": "ChestXRayResNet50",
+        }
+        normalized = aliases.get(normalized, normalized)
+        return normalized if normalized in MODEL_SPECS else None
 
     @torch.no_grad()
     def predict(
@@ -358,8 +439,14 @@ class ModelRegistry:
             try:
                 grad_path = self._run_gradcam(name, model, image, pred_idx)
                 result["gradcam_path"] = grad_path
+                result["gradcam_status"] = "ready"
             except Exception as e:
                 logger.warning(f"Grad-CAM failed for {name}: {e}")
+                result["gradcam_status"] = "unavailable"
+                result["gradcam_message"] = "Grad-CAM could not be generated for this image."
+        else:
+            result["gradcam_status"] = "unavailable"
+            result["gradcam_message"] = "Grad-CAM is unavailable for this model."
 
         return result
 

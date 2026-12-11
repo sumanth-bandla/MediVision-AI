@@ -1,6 +1,7 @@
 # backend/app/main.py
 import logging
 import torch
+import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -56,14 +57,17 @@ app.include_router(dashboard.router, prefix="/api")
 async def health():
     cuda_dev = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
     database_status = "not_configured"
-    if settings.SUPABASE_URL and settings.SUPABASE_SECRET_KEY:
-        try:
-            get_supabase().table("analyses").select("id").limit(0).execute()
-            database_status = "connected"
-        except Exception as exc:
-            database_status = (
-                "schema_missing" if getattr(exc, "code", None) == "PGRST205" else "unavailable"
-            )
+    if settings.SUPABASE_URL and settings.SUPABASE_PUBLISHABLE_KEY:
+        if settings.SUPABASE_SECRET_KEY:
+            try:
+                get_supabase().table("analyses").select("id").limit(0).execute()
+                database_status = "connected"
+            except Exception as exc:
+                database_status = (
+                    "schema_missing" if getattr(exc, "code", None) == "PGRST205" else "unavailable"
+                )
+        else:
+            database_status = "user_scoped"
     return {
         "status": "ok",
         "version": settings.APP_VERSION,
@@ -72,15 +76,20 @@ async def health():
         "cuda_device": cuda_dev,
         "models_loaded": registry.num_loaded(),
         "database_status": database_status,
+        "vision_observations_configured": bool(settings.GEMINI_API_KEY.strip()),
     }
 
 
 # ── Serve Grad-CAM images (dev mode) ──────────────────────────────────────────
 @app.get("/api/gradcam/{image_id}")
 async def serve_gradcam(image_id: str):
-    for f in settings.GRADCAM_OUTPUT_DIR.iterdir():
-        if f.stem == image_id:
-            return FileResponse(f, media_type="image/jpeg")
+    try:
+        canonical_id = str(uuid.UUID(image_id))
+    except ValueError:
+        return JSONResponse(status_code=404, content={"detail": "Heatmap not found"})
+    image_path = settings.GRADCAM_OUTPUT_DIR / f"{canonical_id}.jpg"
+    if image_path.is_file():
+        return FileResponse(image_path, media_type="image/jpeg")
     return JSONResponse(status_code=404, content={"detail": "Heatmap not found"})
 
 

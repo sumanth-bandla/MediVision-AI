@@ -1,8 +1,11 @@
 // src/services/api.ts
 import axios from 'axios'
 import { supabase } from './supabase'
+import { getAnalysisEndpoint, type AnalysisModelName } from './analysisRouting'
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+export { getAnalysisEndpoint } from './analysisRouting'
+
+const BASE_URL = import.meta.env.VITE_API_URL || ''
 
 const api = axios.create({
   baseURL: BASE_URL,
@@ -34,22 +37,36 @@ export const getHealth = () => api.get('/api/health')
 
 // ── Models ─────────────────────────────────────────────────────────────────
 export const getModels = () => api.get('/api/models')
+export const getModelStatus = () => api.get('/api/models/status')
 export const getModelComparison = () => api.get('/api/models/compare')
 export const getModelTrainingHistory = (name: string) =>
   api.get(`/api/models/${name}/history`)
 
 // ── Analysis ───────────────────────────────────────────────────────────────
-export const analyzeImage = (formData: FormData) =>
-  api.post('/api/analyze', formData, {
+export const analyzeImage = (formData: FormData, modelName: AnalysisModelName) =>
+  api.post(getAnalysisEndpoint(modelName), formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
+export const analyzeImageObservations = (formData: FormData) =>
+  api.post('/api/analyze/observations', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+export const getApiAssetUrl = (assetPath: string) => {
+  if (/^https?:\/\//i.test(assetPath)) return assetPath
+  const origin = BASE_URL || window.location.origin
+  return new URL(assetPath, origin).toString()
+}
 
 // ── History ────────────────────────────────────────────────────────────────
 export const getHistory = (params?: { page?: number; limit?: number; model?: string }) =>
   api.get('/api/history', { params })
 
 export const getHistoryItem = (id: string) => api.get(`/api/history/${id}`)
+export const saveAnalysisToHistory = (id: string) =>
+  api.post(`/api/history/${id}/save`)
 export const deleteHistoryItem = (id: string) => api.delete(`/api/history/${id}`)
+export const getObservationHistory = (params?: { page?: number; limit?: number }) =>
+  api.get('/api/observations/history', { params })
 
 // ── Reports ────────────────────────────────────────────────────────────────
 export const generateReport = (analysisId: string) =>

@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 def main() -> None:
     dataset_root = Path(os.environ.get(
         "CHEST_XRAY_DATASET_ROOT",
-        str(ROOT.parent / "archive (1)" / "chest_xray"),
+        str(ROOT / "ml" / "datasets" / "chest_xray_dataset"),
     ))
     checkpoint_dir = Path(os.environ.get("CHECKPOINT_DIR", str(ROOT / "ml" / "checkpoints")))
     epochs = int(os.environ.get("XRAY_EPOCHS", "20"))
@@ -60,6 +60,7 @@ def main() -> None:
         description="Research classifier trained on the chest X-ray NORMAL/PNEUMONIA dataset",
         dataset_slug="chest_xray",
         dataset_name="Chest X-ray",
+        architecture_name="ResNet50",
     )
     logger.info("Training complete. Test metrics: %s", result["test_metrics"])
     logger.info("Checkpoint: %s", result["checkpoint"])

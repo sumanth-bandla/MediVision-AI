@@ -70,10 +70,11 @@ cd MediVision-AI
    ```
 
 6. Fill in the placeholders in those local files:
-   - Frontend: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_API_URL`.
-   - Backend: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL`.
+   - Frontend: `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Leave `VITE_API_URL` blank for the local Vite proxy or the Docker/Nginx same-origin proxy.
+   - Backend: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_JWKS_URL`. The optional `SUPABASE_SECRET_KEY` is only for privileged admin operations and private storage uploads.
+   - Optional backend-only Gemini visual observations: `GEMINI_API_KEY` in `backend/.env`. Use a newly generated key stored only on the backend; never place it in frontend variables or source code.
 
-The Supabase secret key belongs only in `backend/.env`. Never put it in frontend variables, source code, screenshots, logs, or Git.
+Normal analysis/history writes use the signed-in user's access token with database grants and Row Level Security; they do not require a service-role key. The optional Supabase secret key belongs only in `backend/.env`. Never put it in frontend variables, source code, screenshots, logs, or Git.
 
 For immediate email/password login in a development Supabase project, disable **Confirm email** in the Supabase Auth settings. Keep email confirmation enabled in production and configure SMTP for reliable delivery. The application does not bypass Supabase's confirmation policy.
 
@@ -89,8 +90,8 @@ uvicorn app.main:app --reload --port 8000
 
 On macOS/Linux, activate the environment with `source .venv/bin/activate`.
 
-The API health endpoint is `http://localhost:8000/api/health`; interactive API documentation is at `http://localhost:8000/api/docs`.
-The health response includes `database_status` (`connected`, `schema_missing`, `unavailable`, or `not_configured`) and the number of loaded model checkpoints.
+The Vite development server proxies `/api` requests to FastAPI, so the browser uses the same frontend origin and does not need direct cross-origin API calls. The API health endpoint is `http://localhost:8000/api/health`; interactive API documentation is at `http://localhost:8000/api/docs`.
+The health response includes `database_status` (`connected`, `user_scoped`, `schema_missing`, `unavailable`, or `not_configured`) and the number of loaded model checkpoints. `user_scoped` means user-token access is configured; actual table access is validated by each authenticated operation.
 
 ### 4. Start the frontend
 
@@ -103,6 +104,16 @@ npm run dev
 ```
 
 Open the local URL printed by Vite (normally `http://localhost:5173`).
+
+### Start both services together with Docker Compose
+
+After creating `backend/.env`, placing trained checkpoints in `ml/checkpoints/`, and configuring the frontend Supabase values in `frontend/.env`, run this from the repository root:
+
+```powershell
+docker compose up --build
+```
+
+Open `http://localhost:5173`. Nginx serves the frontend and proxies `/api` to FastAPI; Compose waits for the backend health check before starting the frontend. The backend `.env` is injected only into the backend container and excluded from its Docker build context.
 
 ## Validation
 
@@ -144,6 +155,8 @@ python ml/training/train_chest_xray.py
 ```
 
 The chest X-ray folder must contain `train/` and `test/`, each with `NORMAL/` and `PNEUMONIA/` subfolders. Checkpoints are saved under `ml/checkpoints/`. Restart the backend after training. Until the matching checkpoint exists, that image task cannot run inference.
+
+An optional separate Gemini visual-observation workflow is available when `GEMINI_API_KEY` is configured in `backend/.env`. It is not a trained classifier, does not return confidence scores, and is not clinically validated. Apply the updated [`docs/supabase_schema.sql`](docs/supabase_schema.sql) to save its separate history records. See [`docs/QUICKSTART.md`](docs/QUICKSTART.md) for dataset paths and endpoint details.
 
 ## Troubleshooting
 

@@ -11,6 +11,8 @@ import torch
 from PIL import Image
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 
 # ── Model Architecture Tests ──────────────────────────────────────────────────
 def test_custom_cnn_output_shape():
@@ -120,3 +122,158 @@ def test_gradcam_generates_heatmap():
     assert cam.ndim == 2
     assert cam.min() >= 0.0
     assert cam.max() <= 1.0 + 1e-6
+
+
+def test_model_registry_resolves_task_aliases():
+    from backend.app.ml.model_registry import ModelRegistry
+
+    registry = ModelRegistry()
+    assert registry.normalize_model_name("chest_xray") == "ChestXRayResNet50"
+    assert registry.normalize_model_name("brain_mri") == "ResNet50"
+    assert registry.normalize_model_name("not-a-model") is None
+
+
+@pytest.mark.parametrize(
+    ("filename", "model_name", "expected_scan_hint"),
+    [
+        ("chest_xray_001.png", "ResNet50", "Chest X-ray"),
+        ("brain_mri_001.jpg", "ChestXRayResNet50", "Brain MRI"),
+    ],
+)
+def test_scan_filename_mismatch_is_rejected(filename, model_name, expected_scan_hint):
+    from fastapi import HTTPException
+    from app.services.analysis_service import validate_scan_filename
+
+    with pytest.raises(HTTPException) as exc_info:
+        validate_scan_filename(filename, model_name)
+    assert exc_info.value.status_code == 422
+    assert expected_scan_hint in exc_info.value.detail
+
+
+def test_ambiguous_filename_is_allowed_for_explicit_user_selection():
+    from app.services.analysis_service import validate_scan_filename
+
+    validate_scan_filename("scan_001.png", "ResNet50")
+    validate_scan_filename("scan_002.png", "ChestXRayResNet50")
+
+
+def test_model_registry_exposes_missing_checkpoint_reason(tmp_path, monkeypatch):
+    from app.core.config import settings
+    from backend.app.ml.model_registry import ModelRegistry
+
+    monkeypatch.setattr(settings, "CHECKPOINT_DIR", tmp_path)
+    registry = ModelRegistry()
+    registry.load_all()
+
+    chest_status = registry.get_metadata("ChestXRayResNet50")
+    assert chest_status["status"] == "unavailable"
+    assert "Checkpoint missing" in chest_status["reason"]
+    assert "ChestXRayResNet50_chest_xray_best.pt" in chest_status["reason"]
+
+
+def test_gemini_observation_rejects_missing_api_key(monkeypatch):
+    import asyncio
+    from fastapi import HTTPException
+    from app.core.config import settings
+    from app.services.vision_service import _request_gemini
+
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(_request_gemini("aW1hZ2U=", "image/jpeg", "chest_xray"))
+    assert exc_info.value.status_code == 503
+    assert "GEMINI_API_KEY" in exc_info.value.detail
+
+
+def test_gemini_observation_parses_structured_response(monkeypatch):
+    import asyncio
+    import json
+    from unittest.mock import patch
+    from app.core.config import settings
+    from app.services.vision_service import _request_gemini
+
+    observation_json = json.dumps({
+        "summary": "Preliminary visual summary.",
+        "image_quality": "Adequate for limited review.",
+        "observations": ["Visible lung fields."],
+        "possible_abnormalities": [],
+        "limitations": ["Single view."],
+    })
+
+    class FakeResponse:
+        status_code = 200
+        is_error = False
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": observation_json}]}}]}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, url, headers, json):
+            assert "gemini-3.5-flash-lite:generateContent" in url
+            assert headers["x-goog-api-key"] == "test-key-not-a-credential"
+            assert json["generationConfig"]["responseMimeType"] == "application/json"
+            assert "confidence" not in json["generationConfig"]["responseSchema"]["properties"]
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-key-not-a-credential")
+    with patch("app.services.vision_service.httpx.AsyncClient", return_value=FakeClient()):
+        parsed = asyncio.run(_request_gemini("aW1hZ2U=", "image/jpeg", "chest_xray"))
+    assert parsed.summary == "Preliminary visual summary."
+    assert parsed.possible_abnormalities == []
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected_status", "expected_message"),
+    [
+        (401, 502, "Gemini rejected the request"),
+        (429, 503, "rate limit"),
+    ],
+)
+def test_gemini_observation_reports_provider_failures(
+    monkeypatch, status_code, expected_status, expected_message
+):
+    import asyncio
+    from unittest.mock import patch
+    from fastapi import HTTPException
+    from app.core.config import settings
+    from app.services.vision_service import _request_gemini
+
+    class FakeResponse:
+        is_error = True
+
+        def __init__(self):
+            self.status_code = status_code
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-key-not-a-credential")
+    with patch("app.services.vision_service.httpx.AsyncClient", return_value=FakeClient()):
+        with pytest.raises(HTTPException) as exc_info:
+            asyncio.run(_request_gemini("aW1hZ2U=", "image/jpeg", "chest_xray"))
+    assert exc_info.value.status_code == expected_status
+    assert expected_message.lower() in exc_info.value.detail.lower()
+
+
+def test_upload_validation_rejects_non_image():
+    import asyncio
+    import io
+    from fastapi import HTTPException, UploadFile
+    from app.services.analysis_service import validate_and_save_upload
+
+    upload = UploadFile(filename="not-an-image.png", file=io.BytesIO(b"not an image"))
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(validate_and_save_upload(upload))
+    assert exc_info.value.status_code == 400

@@ -44,6 +44,57 @@ def test_analyze_requires_auth():
     assert resp.status_code in (401, 403, 422)
 
 
+@pytest.mark.parametrize("path", [
+    "/api/analyze/chest-xray",
+    "/api/analyze/brain-mri",
+    "/api/analyze/observations",
+])
+def test_task_analysis_routes_require_auth(path):
+    resp = client.post(path)
+    assert resp.status_code in (401, 403, 422)
+
+
+def test_task_routes_select_their_matching_classifier(monkeypatch):
+    from app.api import analyze
+    from app.core.security import get_current_user
+
+    calls = []
+
+    async def fake_run_analysis(file, model_name, save, user_id, access_token):
+        calls.append((model_name, save, user_id, access_token))
+        return {"model_name": model_name}
+
+    monkeypatch.setattr(analyze, "run_analysis", fake_run_analysis)
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user,
+        lambda: {"id": "test-user", "access_token": "test-user-token"},
+    )
+
+    chest = client.post(
+        "/api/analyze/chest-xray",
+        files={"file": ("chest_xray.png", b"test", "image/png")},
+    )
+    brain = client.post(
+        "/api/analyze/brain-mri",
+        files={"file": ("brain_mri.png", b"test", "image/png")},
+    )
+
+    assert chest.status_code == 200
+    assert brain.status_code == 200
+    assert chest.json()["model_name"] == "ChestXRayResNet50"
+    assert brain.json()["model_name"] == "ResNet50"
+    assert calls == [
+        ("ChestXRayResNet50", True, "test-user", "test-user-token"),
+        ("ResNet50", True, "test-user", "test-user-token"),
+    ]
+
+
+def test_model_status_requires_auth():
+    resp = client.get("/api/models/status")
+    assert resp.status_code in (401, 403)
+
+
 def test_history_requires_auth():
     resp = client.get("/api/history")
     assert resp.status_code in (401, 403)
@@ -88,6 +139,21 @@ def test_analyze_missing_file():
 def test_404_for_unknown_route():
     resp = client.get("/api/nonexistent")
     assert resp.status_code == 404
+
+
+def test_gradcam_route_serves_only_uuid_named_files(tmp_path, monkeypatch):
+    import uuid
+    from PIL import Image
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GRADCAM_OUTPUT_DIR", tmp_path)
+    image_id = str(uuid.uuid4())
+    Image.new("RGB", (4, 4), color="white").save(tmp_path / f"{image_id}.jpg")
+
+    response = client.get(f"/api/gradcam/{image_id}")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert client.get("/api/gradcam/not-a-uuid").status_code == 404
 
 
 # ── Report endpoint ───────────────────────────────────────────────────────────

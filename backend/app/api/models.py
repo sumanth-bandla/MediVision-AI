@@ -18,6 +18,34 @@ async def list_models(user: dict = Depends(get_current_user)):
     return registry.all_metadata()
 
 
+@router.get("/models/status")
+async def model_status(user: dict = Depends(get_current_user)):
+    models = registry.all_metadata()
+    return {
+        "models_loaded": registry.num_loaded(),
+        "vision_observations": {
+            "provider": "Google Gemini",
+            "model": settings.GEMINI_MODEL,
+            "configured": bool(settings.GEMINI_API_KEY.strip()),
+            "reason": None if settings.GEMINI_API_KEY.strip() else (
+                "Set GEMINI_API_KEY in backend/.env to enable visual observations."
+            ),
+        },
+        "models": [
+            {
+                "name": model["name"],
+                "display_name": model["display_name"],
+                "dataset": model["dataset"],
+                "status": model["status"],
+                "reason": model.get("reason"),
+                "checkpoint_path": model.get("checkpoint_path"),
+                "classes": model["classes"],
+            }
+            for model in models
+        ],
+    }
+
+
 @router.get("/models/compare")
 async def compare_models(user: dict = Depends(get_current_user)):
     metas = registry.all_metadata()

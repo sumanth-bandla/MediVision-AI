@@ -29,6 +29,7 @@ ml/checkpoints/*.pt
 ml/checkpoints/*.pth
 ml/checkpoints/*.ckpt
 ml/checkpoints/*.safetensors
+ml/checkpoints/*.json
 ml/experiments/imbalance_results.json
 ml/experiments/figures/
 

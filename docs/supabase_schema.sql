@@ -62,6 +62,54 @@ alter table public.analyses drop constraint if exists analyses_model_name_check;
 alter table public.analyses add constraint analyses_model_name_check
   check (model_name in ('ResNet50', 'VGG16', 'CustomCNN', 'ChestXRayResNet50'));
 
+-- Add the report-oriented fields used by the current API. This is safe to rerun
+-- against databases created with earlier versions of this schema.
+alter table public.analyses
+  add column if not exists scan_type text,
+  add column if not exists image_path text,
+  add column if not exists image_filename text,
+  add column if not exists prediction text,
+  add column if not exists findings jsonb,
+  add column if not exists ai_provider text,
+  add column if not exists analysis_status text;
+
+update public.analyses
+set scan_type = coalesce(
+      scan_type,
+      case when model_name = 'ChestXRayResNet50' then 'chest_xray' else 'brain_mri' end
+    ),
+    image_filename = coalesce(image_filename, original_filename),
+    prediction = coalesce(prediction, predicted_class),
+    findings = coalesce(
+      nullif(findings, '{}'::jsonb),
+      jsonb_build_object(
+        'predicted_label', predicted_label,
+        'probabilities', probabilities,
+        'dataset', dataset,
+        'disclaimer', disclaimer
+      )
+    ),
+    ai_provider = coalesce(ai_provider, 'PyTorch'),
+    analysis_status = coalesce(analysis_status, 'completed');
+
+alter table public.analyses
+  alter column scan_type set not null,
+  alter column image_filename set not null,
+  alter column prediction set not null,
+  alter column findings set not null,
+  alter column ai_provider set not null,
+  alter column analysis_status set not null;
+
+comment on column public.analyses.image_path is
+  'Private Storage object path when the source image is persisted; NULL otherwise.';
+
+alter table public.analyses drop constraint if exists analyses_scan_type_check;
+alter table public.analyses add constraint analyses_scan_type_check
+  check (scan_type in ('brain_mri', 'chest_xray'));
+alter table public.analyses drop constraint if exists analyses_analysis_status_check;
+alter table public.analyses add constraint analyses_analysis_status_check
+  check (analysis_status in ('completed', 'pending', 'failed'));
+
 -- Indexes for common queries
 create index if not exists analyses_user_id_idx on public.analyses(user_id);
 create index if not exists analyses_created_at_idx on public.analyses(created_at desc);
@@ -77,10 +125,28 @@ create table if not exists public.report_generations (
 
 create index if not exists report_generations_user_id_idx on public.report_generations(user_id);
 
+-- ── Optional third-party visual observations ────────────────────────────────
+create table if not exists public.image_observations (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  scan_type text not null check (scan_type in ('chest_xray', 'brain_mri')),
+  original_filename text not null,
+  provider text not null,
+  model_name text not null,
+  result jsonb not null,
+  disclaimer text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists image_observations_user_id_idx
+  on public.image_observations(user_id);
+create index if not exists image_observations_created_at_idx
+  on public.image_observations(created_at desc);
+
 -- ── Row Level Security ────────────────────────────────────────────────────────
 alter table public.profiles enable row level security;
 alter table public.analyses enable row level security;
 alter table public.report_generations enable row level security;
+alter table public.image_observations enable row level security;
 
 -- Profiles: users can only read/update their own profile
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -112,6 +178,23 @@ create policy "report_generations_select_own" on public.report_generations
 drop policy if exists "report_generations_insert_own" on public.report_generations;
 create policy "report_generations_insert_own" on public.report_generations
   for insert with check (auth.uid() = user_id);
+
+drop policy if exists "image_observations_select_own" on public.image_observations;
+create policy "image_observations_select_own" on public.image_observations
+  for select using (auth.uid() = user_id);
+drop policy if exists "image_observations_insert_own" on public.image_observations;
+create policy "image_observations_insert_own" on public.image_observations
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "image_observations_delete_own" on public.image_observations;
+create policy "image_observations_delete_own" on public.image_observations
+  for delete using (auth.uid() = user_id);
+
+-- Explicit SQL privileges are required in addition to the RLS policies.
+grant usage on schema public to authenticated;
+grant select, insert, delete on public.analyses to authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert on public.report_generations to authenticated;
+grant select, insert, delete on public.image_observations to authenticated;
 
 -- Admins can read all analyses (for the admin panel)
 drop policy if exists "analyses_admin_select_all" on public.analyses;

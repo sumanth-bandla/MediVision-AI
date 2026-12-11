@@ -40,6 +40,7 @@ async def get_current_user(
         "id": user_id,
         "email": payload.get("email", ""),
         "role": payload.get("app_metadata", {}).get("role", "authenticated"),
+        "access_token": credentials.credentials,
     }
 
 async def get_admin_user(user: dict = Depends(get_current_user)) -> dict:

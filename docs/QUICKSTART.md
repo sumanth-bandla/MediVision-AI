@@ -23,8 +23,9 @@ cd MediVision-AI
 2. In the SQL Editor, run the contents of [`docs/supabase_schema.sql`](../docs/supabase_schema.sql)
    - For an existing installation, also run [`docs/supabase_auth_profile_trigger.sql`](../docs/supabase_auth_profile_trigger.sql) to apply the idempotent profile trigger update.
 3. In **Storage**, create a bucket called `gradcam` with **Public** access
-4. Configure the local environment files using the **Project URL** and **Publishable key** for the frontend, and the **Project URL**, **Publishable key**, and **Secret key** for the backend. Keep the Secret key server-side only.
-5. In **Authentication → URL Configuration**, allow your local frontend URL (for example `http://localhost:5173` and `http://127.0.0.1:5173`) as a redirect URL.
+4. Configure the local environment files using the **Project URL** and **Publishable key** for the frontend, and the **Project URL**, **Publishable key**, and **JWKS URL** for the backend. A Supabase **Secret key** is optional for privileged admin operations and private storage uploads; keep it backend-only. Leave frontend `VITE_API_URL` blank to use the proxy.
+5. Optionally set `GEMINI_API_KEY` in `backend/.env` to enable separate, preliminary Google Gemini visual observations. Keep this key server-side. Do not use a key that has been posted in chat or committed; rotate it first.
+6. In **Authentication → URL Configuration**, allow your local frontend URL (for example `http://localhost:5173` and `http://127.0.0.1:5173`) as a redirect URL.
 
 #### Email confirmation
 
@@ -41,7 +42,7 @@ cd backend
 
 # 1. Create .env file
 copy .env.example .env
-# Edit .env and fill in Supabase URL, publishable key, secret key, and JWKS URL
+# Edit .env and fill in Supabase URL, publishable key, and JWKS URL
 
 # 2. Install Python packages (once)
 pip install -r requirements.txt
@@ -76,6 +77,16 @@ npm run dev
 
 Frontend runs at: **http://localhost:5173**
 
+Normal analysis and history writes use the signed-in user's JWT with Supabase RLS, so they do not require a service-role key. The SQL schema grants authenticated users only the operations allowed by the corresponding ownership policies.
+
+The Vite server proxies `/api` requests to FastAPI. For a one-command combined stack, configure the local environment files and run this from the repository root:
+
+```powershell
+docker compose up --build
+```
+
+Open **http://localhost:5173**. Nginx serves the frontend and forwards `/api` to the backend container. The backend `.env` is injected only at runtime and excluded from the Docker build.
+
 ---
 
 ### Step 5 — Train the AI Models
@@ -101,11 +112,16 @@ python ml/training/train_all.py
 Train the separate chest X-ray NORMAL/PNEUMONIA model:
 
 ```powershell
+# The default path is ml/datasets/chest_xray_dataset
 $env:CHEST_XRAY_DATASET_ROOT = 'D:\path\to\chest_xray'
 python ml/training/train_chest_xray.py
 ```
 
-The chest dataset needs `train/` and `test/` folders, each containing `NORMAL/` and `PNEUMONIA/`. The trainer makes a reproducible validation split from `train/` because the supplied `val/` split is very small. Both models write checkpoints to `ml/checkpoints/`; restart the backend after training so it can load them.
+The chest dataset needs `train/` and `test/` folders, each containing `NORMAL/` and `PNEUMONIA/`. The trainer makes a reproducible stratified validation split from `train/`. The MRI loader requires `Training/` and `Testing/` with `glioma/`, `meningioma/`, `notumor/`, and `pituitary/` subfolders. Training rejects missing or mismatched class mappings. Both models write checkpoints to `ml/checkpoints/`; restart the backend after training so it can load them.
+
+The local reproducibility dataset sources used during development are [PranomVignesh/MRI-Images-of-Brain-Tumor](https://huggingface.co/datasets/PranomVignesh/MRI-Images-of-Brain-Tumor) and [MadElf1337/Pneumonia_Images](https://huggingface.co/datasets/MadElf1337/Pneumonia_Images). Dataset files are not tracked in Git. Review source dataset terms and provenance before redistribution or research use; the small chest sample is not evidence of clinical performance.
+
+The separate optional vision endpoint is `POST /api/analyze/observations` with multipart `file` and `scan_type` (`brain_mri` or `chest_xray`). It returns structured, provider-generated observations without a confidence score and stores them in `image_observations` through the signed-in user's JWT and RLS. Set a valid `GEMINI_API_KEY` only in `backend/.env`; never put it in frontend configuration.
 
 ---
 
@@ -131,6 +147,7 @@ Charts: `ml/experiments/figures/`
 | Start backend (dev) | `cd backend && python run.py` |
 | Start backend (prod) | `cd backend && python run.py --prod` |
 | Start frontend | `cd frontend && npm run dev` |
+| Start full stack | `docker compose up --build` |
 | Build frontend | `cd frontend && npm run build` |
 | Train all models | `python ml/training/train_all.py` |
 | Evaluate models | `python ml/evaluation/evaluate_all.py` |
@@ -146,6 +163,9 @@ Charts: `ml/experiments/figures/`
 
 **Supabase 401 errors**
 → Check that `SUPABASE_JWKS_URL` in `backend/.env` points to your project's Auth JWKS endpoint (`https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`).
+
+**`PGRST205` — PostgREST cannot find `public.analyses`**
+→ Confirm frontend and backend use the same Supabase project. In that project's SQL Editor, check `select to_regclass('public.analyses');`. If it returns `NULL`, run `docs/supabase_schema.sql` there. If it returns `public.analyses`, verify `public` is exposed in Data API settings, then run `NOTIFY pgrst, 'reload schema';` and retry after the schema cache refreshes.
 
 **CORS errors in browser**
 → Make sure `ALLOWED_ORIGINS` in `backend/.env` includes your frontend URL.

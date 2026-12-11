@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Eye, Info, Image as ImageIcon, ChevronDown } from 'lucide-react'
-import { getHistory } from '../services/api'
+import { getApiAssetUrl, getHistory } from '../services/api'
 import type { AnalysisResult } from '../types'
 import { getClassifierLabel } from '../utils/medicalLabels'
 
 export default function AIExplanationPage() {
   const [selectedId, setSelectedId] = useState('')
+  const [gradcamError, setGradcamError] = useState(false)
   const { data, isLoading } = useQuery({
     queryKey: ['history', 'explanation'],
     queryFn: () => getHistory({ page: 1, limit: 50 }).then(r => r.data),
@@ -49,7 +50,10 @@ export default function AIExplanationPage() {
             <div className="relative">
               <select
                 value={selected?.id || ''}
-                onChange={(event) => setSelectedId(event.target.value)}
+                onChange={(event) => {
+                  setSelectedId(event.target.value)
+                  setGradcamError(false)
+                }}
                 className="input-field appearance-none pr-10"
               >
                 {analyses.map((item) => (
@@ -76,7 +80,18 @@ export default function AIExplanationPage() {
               </div>
               <div className="glass-card p-5">
                 <h2 className="font-semibold text-slate-100 mb-3">Grad-CAM heatmap</h2>
-                <img src={selected.gradcam_url} alt="Grad-CAM heatmap" className="w-full rounded-xl" />
+                {selected.gradcam_url && !gradcamError ? (
+                  <img
+                    src={getApiAssetUrl(selected.gradcam_url)}
+                    alt="Grad-CAM heatmap"
+                    onError={() => setGradcamError(true)}
+                    className="w-full rounded-xl"
+                  />
+                ) : (
+                  <p role="status" className="text-sm text-slate-500">
+                    {selected.gradcam_message || 'Grad-CAM image is unavailable for this analysis.'}
+                  </p>
+                )}
               </div>
               <div className="glass-card p-5 lg:col-span-2">
                 <h2 className="font-semibold text-slate-100 mb-2">What this means</h2>

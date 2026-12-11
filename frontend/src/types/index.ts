@@ -34,6 +34,7 @@ export interface AnalysisResult {
   id: string
   user_id: string
   model_name: string
+  scan_type?: 'brain_mri' | 'chest_xray'
   image_id: string
   original_filename: string
   predicted_class: string
@@ -41,11 +42,36 @@ export interface AnalysisResult {
   confidence: number
   probabilities: Record<string, number>
   gradcam_url?: string
+  gradcam_status?: 'ready' | 'unavailable'
+  gradcam_message?: string
   processed_image_url?: string
   inference_time_ms: number
   created_at: string
   dataset: string
   disclaimer: string
+  history_saved?: boolean
+  history_status?: 'pending' | 'saved' | 'failed' | 'not_requested'
+  history_message?: string
+}
+
+export interface VisualObservationResult {
+  id: string
+  user_id: string
+  scan_type: 'brain_mri' | 'chest_xray'
+  original_filename: string
+  provider: string
+  model_name: string
+  result: {
+    summary: string
+    image_quality: string
+    observations: string[]
+    possible_abnormalities: string[]
+    limitations: string[]
+  }
+  created_at: string
+  disclaimer: string
+  history_saved: boolean
+  history_message: string
 }
 
 export interface TrainingHistory {

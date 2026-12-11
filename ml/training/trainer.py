@@ -20,7 +20,6 @@ from typing import Optional
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 import numpy as np
 from tqdm import tqdm
 
@@ -111,22 +110,34 @@ def evaluate(
         all_labels.extend(labels.cpu().numpy().tolist())
 
     all_probs_arr = np.concatenate(all_probs, axis=0)
-    avg = "macro"
+    precision_per_class, recall_per_class, f1_per_class = [], [], []
+    for class_idx in range(num_classes):
+        tp = sum(
+            1 for pred, label in zip(all_preds, all_labels)
+            if pred == class_idx and label == class_idx
+        )
+        fp = sum(
+            1 for pred, label in zip(all_preds, all_labels)
+            if pred == class_idx and label != class_idx
+        )
+        fn = sum(
+            1 for pred, label in zip(all_preds, all_labels)
+            if pred != class_idx and label == class_idx
+        )
+        precision = tp / (tp + fp) if (tp + fp) else 0.0
+        recall = tp / (tp + fn) if (tp + fn) else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+        precision_per_class.append(precision)
+        recall_per_class.append(recall)
+        f1_per_class.append(f1)
     metrics = {
         "loss": total_loss / total,
-        "accuracy": accuracy_score(all_labels, all_preds),
-        "precision": precision_score(all_labels, all_preds, average=avg, zero_division=0),
-        "recall": recall_score(all_labels, all_preds, average=avg, zero_division=0),
-        "f1": f1_score(all_labels, all_preds, average=avg, zero_division=0),
+        "accuracy": sum(pred == label for pred, label in zip(all_preds, all_labels)) / len(all_labels),
+        "precision": float(np.mean(precision_per_class)),
+        "recall": float(np.mean(recall_per_class)),
+        "f1": float(np.mean(f1_per_class)),
+        "roc_auc": None,
     }
-    try:
-        roc = roc_auc_score(
-            np.eye(num_classes)[all_labels], all_probs_arr,
-            average=avg, multi_class="ovr",
-        )
-        metrics["roc_auc"] = roc
-    except Exception:
-        metrics["roc_auc"] = None
     return metrics
 
 
@@ -146,6 +157,7 @@ def train_model(
     description: str = "",
     dataset_slug: str = "brain_tumor",
     dataset_name: str = "Brain Tumor MRI",
+    architecture_name: Optional[str] = None,
 ) -> dict:
     """
     Full training pipeline. Returns best evaluation metrics.
@@ -179,7 +191,7 @@ def train_model(
     stopper = EarlyStopping(patience=patience)
 
     history: list[dict] = []
-    best_val_acc = 0.0
+    best_val_acc = float("-inf")
     best_metrics: dict = {}
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     best_path = checkpoint_dir / f"{model_name}_{dataset_slug}_best.pt"
@@ -213,6 +225,8 @@ def train_model(
             torch.save({
                 "model_state_dict": model.state_dict(),
                 "epoch": epoch,
+                "architecture": architecture_name or model_name,
+                "image_size": 224,
                 "val_accuracy": val_metrics["accuracy"],
                 "val_precision": val_metrics["precision"],
                 "val_recall": val_metrics["recall"],
@@ -232,6 +246,12 @@ def train_model(
             break
 
     training_time = time.time() - t_start
+
+    if best_metrics and best_path.exists():
+        best_checkpoint = torch.load(best_path, map_location=device)
+        model.load_state_dict(best_checkpoint["model_state_dict"])
+        model.to(device)
+        model.eval()
 
     # Test evaluation
     test_metrics = evaluate(model, loaders["test"], criterion, device, num_classes)

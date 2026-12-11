@@ -1,9 +1,10 @@
 // src/pages/HistoryDetailPage.tsx
+import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Trash2, FileText, AlertTriangle, Info } from 'lucide-react'
-import { getHistoryItem, deleteHistoryItem, generateReport } from '../services/api'
+import { getApiAssetUrl, getHistoryItem, deleteHistoryItem, generateReport } from '../services/api'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -16,6 +17,7 @@ const CLASS_COLORS: Record<string, string> = {
 
 export default function HistoryDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const [gradcamError, setGradcamError] = useState(false)
   const navigate = useNavigate()
   const qc = useQueryClient()
 
@@ -30,6 +32,10 @@ export default function HistoryDetailPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['history'] }); toast.success('Deleted'); navigate('/dashboard/history') },
     onError: () => toast.error('Failed to delete'),
   })
+
+  useEffect(() => {
+    setGradcamError(false)
+  }, [id])
 
   const downloadPDF = async () => {
     try {
@@ -102,15 +108,26 @@ export default function HistoryDetailPage() {
         </motion.div>
 
         {/* Grad-CAM */}
-        {data.gradcam_url && (
-          <motion.div className="glass-card p-6" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-            <h3 className="font-semibold text-slate-100 mb-3 flex items-center gap-2">
-              <Info size={16} className="text-electric-400" /> Grad-CAM Visualization
-            </h3>
-            <img src={data.gradcam_url} alt="Grad-CAM heatmap" className="w-full rounded-xl" />
-            <p className="text-xs text-slate-500 mt-2">The highlighted areas show regions the model focused on.</p>
-          </motion.div>
-        )}
+        <motion.div className="glass-card p-6" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+          <h3 className="font-semibold text-slate-100 mb-3 flex items-center gap-2">
+            <Info size={16} className="text-electric-400" /> Grad-CAM Visualization
+          </h3>
+          {data.gradcam_url && !gradcamError ? (
+            <>
+              <img
+                src={getApiAssetUrl(data.gradcam_url)}
+                alt="Grad-CAM heatmap"
+                onError={() => setGradcamError(true)}
+                className="w-full rounded-xl"
+              />
+              <p className="text-xs text-slate-500 mt-2">The highlighted areas show regions the model focused on.</p>
+            </>
+          ) : (
+            <p role="status" className="text-sm text-slate-500">
+              {data.gradcam_message || 'Grad-CAM image is unavailable for this analysis.'}
+            </p>
+          )}
+        </motion.div>
 
         {/* Disclaimer */}
         <motion.div className="glass-card p-5 border-amber-500/20 bg-amber-500/5"
