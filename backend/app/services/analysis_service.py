@@ -209,9 +209,12 @@ def _save_error(exc: Exception, action: str = "save") -> HTTPException:
     if error_code in {"PGRST205", "42P01"}:
         detail = (
             "PostgREST cannot find public.analyses in its schema cache. In this same "
-            "Supabase project, verify that to_regclass('public.analyses') is not null. "
-            "If the table exists, ensure public is exposed in Data API settings and run "
-            "NOTIFY pgrst, 'reload schema'."
+            "Supabase project, verify that to_regclass('public.analyses') is not null "
+            "and public is exposed in Data API settings. If both are correct, run "
+            "NOTIFY pgrst, 'reload config'; followed by "
+            "NOTIFY pgrst, 'reload schema'; in the SQL Editor, wait for the statements "
+            "to finish, then retry. If the error persists, confirm the SQL Editor and "
+            "this API URL belong to the same project."
         )
     elif error_code == "42501":
         if action == "save":

@@ -230,7 +230,7 @@ def test_gemini_observation_parses_structured_response(monkeypatch):
 @pytest.mark.parametrize(
     ("status_code", "expected_status", "expected_message"),
     [
-        (401, 502, "Gemini rejected the request"),
+        (401, 502, "API key not valid"),
         (429, 503, "rate limit"),
     ],
 )
@@ -249,6 +249,9 @@ def test_gemini_observation_reports_provider_failures(
         def __init__(self):
             self.status_code = status_code
 
+        def json(self):
+            return {"error": {"message": "API key not valid."}}
+
     class FakeClient:
         async def __aenter__(self):
             return self
@@ -265,6 +268,38 @@ def test_gemini_observation_reports_provider_failures(
             asyncio.run(_request_gemini("aW1hZ2U=", "image/jpeg", "chest_xray"))
     assert exc_info.value.status_code == expected_status
     assert expected_message.lower() in exc_info.value.detail.lower()
+
+
+def test_gemini_provider_error_redacts_configured_key(monkeypatch):
+    import asyncio
+    from unittest.mock import patch
+    from fastapi import HTTPException
+    from app.core.config import settings
+    from app.services.vision_service import _request_gemini
+
+    class FakeResponse:
+        status_code = 403
+        is_error = True
+
+        def json(self):
+            return {"error": {"message": "Key test-key-not-a-credential is invalid."}}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-key-not-a-credential")
+    with patch("app.services.vision_service.httpx.AsyncClient", return_value=FakeClient()):
+        with pytest.raises(HTTPException) as exc_info:
+            asyncio.run(_request_gemini("aW1hZ2U=", "image/jpeg", "chest_xray"))
+    assert "invalid" in exc_info.value.detail
+    assert "test-key-not-a-credential" not in exc_info.value.detail
 
 
 def test_upload_validation_rejects_non_image():

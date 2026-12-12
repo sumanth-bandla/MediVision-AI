@@ -75,6 +75,23 @@ def _prompt_for(scan_type: str) -> str:
     )
 
 
+def _provider_error_message(response: httpx.Response) -> str:
+    try:
+        payload = response.json()
+    except (AttributeError, TypeError, ValueError):
+        return ""
+
+    error = payload.get("error") if isinstance(payload, dict) else None
+    message = error.get("message") if isinstance(error, dict) else None
+    if not isinstance(message, str):
+        return ""
+
+    api_key = settings.GEMINI_API_KEY.strip()
+    if api_key:
+        message = message.replace(api_key, "[redacted]")
+    return " ".join(message.split())[:400]
+
+
 async def _request_gemini(image_data: str, mime_type: str, scan_type: str) -> VisualObservation:
     if not settings.GEMINI_API_KEY.strip():
         raise HTTPException(
@@ -114,15 +131,30 @@ async def _request_gemini(image_data: str, mime_type: str, scan_type: str) -> Vi
 
     if response.status_code in (400, 401, 403):
         logger.warning("Gemini rejected request with HTTP %s", response.status_code)
+        provider_message = _provider_error_message(response)
+        if response.status_code in (401, 403):
+            reason = provider_message or "Check the backend API key and model access."
+            detail = f"Gemini authentication or access failed (HTTP {response.status_code}): {reason}"
+        else:
+            reason = provider_message or "Check the image request format and configured model."
+            detail = f"Gemini rejected the request (HTTP 400): {reason}"
         raise HTTPException(
             status_code=502,
-            detail="Gemini rejected the request. Check the backend API key and configured model.",
+            detail=detail,
         )
     if response.status_code == 429:
-        raise HTTPException(status_code=503, detail="Gemini rate limit reached. Retry later.")
+        provider_message = _provider_error_message(response)
+        detail = "Gemini rate limit reached (HTTP 429)."
+        if provider_message:
+            detail = f"{detail} {provider_message}"
+        raise HTTPException(status_code=503, detail=detail)
     if response.is_error:
         logger.warning("Gemini returned HTTP %s", response.status_code)
-        raise HTTPException(status_code=502, detail="Gemini visual analysis failed.")
+        provider_message = _provider_error_message(response)
+        detail = f"Gemini visual analysis failed (HTTP {response.status_code})."
+        if provider_message:
+            detail = f"{detail} {provider_message}"
+        raise HTTPException(status_code=502, detail=detail)
 
     try:
         response_data = response.json()

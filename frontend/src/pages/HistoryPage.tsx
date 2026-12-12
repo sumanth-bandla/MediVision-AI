@@ -16,11 +16,21 @@ export default function HistoryPage() {
   const [dateFilter, setDateFilter] = useState('')
   const [page, setPage] = useState(1)
 
-  const { data, isLoading } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: historyError,
+    refetch: refetchHistory,
+  } = useQuery({
     queryKey: ['history', page, modelFilter],
     queryFn: () => getHistory({ page, limit: 10, model: modelFilter !== 'all' ? modelFilter : undefined }).then(r => r.data)
   })
-  const { data: observationData, isError: observationHistoryError } = useQuery({
+  const {
+    data: observationData,
+    isError: observationHistoryError,
+    error: observationError,
+    refetch: refetchObservationHistory,
+  } = useQuery({
     queryKey: ['observation-history'],
     queryFn: () => getObservationHistory({ page: 1, limit: 10 }).then(r => r.data),
   })
@@ -93,8 +103,25 @@ export default function HistoryPage() {
 
       {/* Table */}
       <div className="glass-card overflow-hidden">
+        {historyError && data && (
+          <div role="alert" className="flex items-center justify-between gap-3 border-b border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200">
+            <span>{historyError instanceof Error ? historyError.message : 'Could not refresh analysis history.'}</span>
+            <button type="button" onClick={() => void refetchHistory()} className="btn-secondary text-xs py-1 px-3">
+              Retry
+            </button>
+          </div>
+        )}
         {isLoading ? (
           <div className="p-12 text-center text-slate-500">Loading…</div>
+        ) : !data && historyError ? (
+          <div role="alert" className="p-8 text-center">
+            <p className="text-sm text-amber-200">
+              {historyError instanceof Error ? historyError.message : 'Could not load analysis history.'}
+            </p>
+            <button type="button" onClick={() => void refetchHistory()} className="btn-secondary mt-4 text-sm">
+              Retry loading history
+            </button>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center">
             <History size={40} className="mx-auto text-slate-700 mb-3" />
@@ -156,8 +183,11 @@ export default function HistoryPage() {
           <p className="text-sm text-slate-500">Separate provider-generated notes; not classifier predictions.</p>
         </div>
         {observationHistoryError ? (
-          <div role="status" className="glass-card p-4 text-sm text-amber-200">
-            Observation history is unavailable. Apply the latest Supabase schema and configure the backend database key.
+          <div role="alert" className="glass-card flex items-center justify-between gap-3 p-4 text-sm text-amber-200">
+            <span>{observationError instanceof Error ? observationError.message : 'Observation history could not be loaded.'}</span>
+            <button type="button" onClick={() => void refetchObservationHistory()} className="btn-secondary text-xs py-1 px-3">
+              Retry
+            </button>
           </div>
         ) : observationData?.items?.length ? (
           <div className="space-y-3">

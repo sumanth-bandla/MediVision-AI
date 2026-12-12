@@ -2,6 +2,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useQueryClient } from '@tanstack/react-query'
 import { Upload, X, Brain, AlertTriangle, CheckCircle, Info } from 'lucide-react'
 import { analyzeImage, analyzeImageObservations, getApiAssetUrl, getModelStatus, saveAnalysisToHistory } from '../services/api'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
@@ -16,6 +17,7 @@ const CLASS_COLORS: Record<string, string> = {
 }
 
 export default function AnalyzePage() {
+  const queryClient = useQueryClient()
   const [imageType, setImageType] = useState<'brain_mri' | 'chest_xray'>('brain_mri')
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -122,6 +124,7 @@ export default function AnalyzePage() {
       setResult((current) => current?.id === analysisId
         ? { ...current, ...data }
         : current)
+      void queryClient.invalidateQueries({ queryKey: ['history'] })
       toast.success('Analysis saved to history')
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : 'Could not save this result. Please retry.'
@@ -155,6 +158,7 @@ export default function AnalyzePage() {
         void saveResult(data.id)
       } else if (data.history_saved) {
         setSavedAnalysisId(data.id)
+        void queryClient.invalidateQueries({ queryKey: ['history'] })
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Analysis failed. Please try again.')
@@ -173,8 +177,12 @@ export default function AnalyzePage() {
     try {
       const { data } = await analyzeImageObservations(form)
       setObservations(data)
-      if (data.history_saved) toast.success('Visual observations saved to history')
-      else toast.error(data.history_message)
+      if (data.history_saved) {
+        void queryClient.invalidateQueries({ queryKey: ['observation-history'] })
+        toast.success('Visual observations saved to history')
+      } else {
+        toast.error(data.history_message)
+      }
     } catch (e: unknown) {
       setVisionError(e instanceof Error ? e.message : 'Visual observations failed. Please retry.')
     } finally {

@@ -165,7 +165,7 @@ Charts: `ml/experiments/figures/`
 → Check that `SUPABASE_JWKS_URL` in `backend/.env` points to your project's Auth JWKS endpoint (`https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`).
 
 **`PGRST205` — PostgREST cannot find `public.analyses`**
-→ Confirm frontend and backend use the same Supabase project. In that project's SQL Editor, check `select to_regclass('public.analyses');`. If it returns `NULL`, run `docs/supabase_schema.sql` there. If it returns `public.analyses`, verify `public` is exposed in Data API settings, then run `NOTIFY pgrst, 'reload schema';` and retry after the schema cache refreshes.
+→ Confirm frontend and backend use the same Supabase project. In that project's SQL Editor, check `select to_regclass('public.analyses');`. If it returns `NULL`, inspect the existing schema before applying `docs/supabase_schema.sql`. If it returns `public.analyses`, verify `public` is exposed in Data API settings and authenticated has the required table grants. Then run `NOTIFY pgrst, 'reload config';` followed by `NOTIFY pgrst, 'reload schema';` in the same project's SQL Editor and wait for execution to finish. Retry the save, then open My Analysis History. If `PGRST205` persists, verify the SQL Editor project and the exact Supabase project URL used by the running backend match; rerunning the browser request alone cannot refresh the database schema cache.
 
 **CORS errors in browser**
 → Make sure `ALLOWED_ORIGINS` in `backend/.env` includes your frontend URL.

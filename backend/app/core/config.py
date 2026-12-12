@@ -4,6 +4,8 @@ from pydantic import field_validator
 from pathlib import Path
 import tempfile
 
+BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
 class Settings(BaseSettings):
     # App
     APP_NAME: str = "MediVision AI"
@@ -45,7 +47,7 @@ class Settings(BaseSettings):
     DEVICE: str = "auto"  # auto | cpu | cuda
 
     class Config:
-        env_file = ".env"
+        env_file = BACKEND_ENV_FILE
         env_file_encoding = "utf-8"
 
     @field_validator("DEBUG", mode="before")

@@ -11,6 +11,17 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
+def test_missing_postgrest_table_error_recommends_config_and_schema_reload():
+    from app.services.analysis_service import _save_error
+
+    error = SimpleNamespace(code="PGRST205")
+    response = _save_error(error)
+
+    assert response.status_code == 503
+    assert "NOTIFY pgrst, 'reload config'" in response.detail
+    assert "NOTIFY pgrst, 'reload schema'" in response.detail
+
+
 def test_user_supabase_uses_publishable_key_and_closes_client(monkeypatch):
     from app.core.config import settings
     from app.database import supabase_client

@@ -23,13 +23,111 @@ MediVision AI is a research and education platform for experimenting with medica
 ## Repository layout
 
 ```text
-backend/       FastAPI application and API tests
-docs/          Supabase SQL setup and environment reference
-frontend/      React application
-ml/            Model training, evaluation, and preprocessing
+MediVision-AI/                         # Main project folder
+├── backend/                           # FastAPI backend
+│   ├── app/
+│   │   ├── api/                       # API route handlers
+│   │   │   ├── analyze.py
+│   │   │   ├── dashboard.py
+│   │   │   ├── history.py
+│   │   │   └── models.py
+│   │   ├── core/                      # Configuration and security
+│   │   │   ├── config.py
+│   │   │   └── security.py
+│   │   ├── database/
+│   │   │   └── supabase_client.py
+│   │   ├── ml/
+│   │   │   └── model_registry.py
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   │   └── models.py
+│   │   ├── services/                  # Analysis, persistence, reports, vision
+│   │   │   ├── analysis_service.py
+│   │   │   ├── pending_analysis_store.py
+│   │   │   ├── report_service.py
+│   │   │   └── vision_service.py
+│   │   ├── utils/
+│   │   │   └── image_utils.py
+│   │   └── main.py                    # FastAPI application entry point
+│   ├── tests/
+│   │   ├── test_api.py
+│   │   ├── test_ml.py
+│   │   └── test_persistence.py
+│   ├── .env.example                   # Copy to .env; keep .env private
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── run.py
+├── docs/                              # Setup and database documentation
+│   ├── QUICKSTART.md
+│   ├── env_template.txt
+│   ├── supabase_auth_profile_trigger.sql
+│   └── supabase_schema.sql
+├── frontend/                          # React + TypeScript + Vite frontend
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── layout/
+│   │   │   │   └── DashboardLayout.tsx
+│   │   │   └── ui/
+│   │   │       ├── LoadingScreen.tsx
+│   │   │       └── RateLimitNotice.tsx
+│   │   ├── hooks/
+│   │   │   ├── useAuth.ts
+│   │   │   └── useAuthRateLimitCooldown.ts
+│   │   ├── pages/                     # Application screens
+│   │   │   ├── AdminPage.tsx
+│   │   │   ├── AIExplanationPage.tsx
+│   │   │   ├── AnalyzePage.tsx
+│   │   │   ├── DashboardPage.tsx
+│   │   │   ├── DatasetPage.tsx
+│   │   │   ├── ForgotPasswordPage.tsx
+│   │   │   ├── HelpPage.tsx
+│   │   │   ├── HistoryDetailPage.tsx
+│   │   │   ├── HistoryPage.tsx
+│   │   │   ├── LandingPage.tsx
+│   │   │   ├── LoginPage.tsx
+│   │   │   ├── ModelLabPage.tsx
+│   │   │   ├── ProfilePage.tsx
+│   │   │   ├── RegisterPage.tsx
+│   │   │   ├── ReportsPage.tsx
+│   │   │   ├── ResetPasswordPage.tsx
+│   │   │   └── SettingsPage.tsx
+│   │   ├── services/                  # API, Supabase, and routing helpers
+│   │   │   ├── analysisRouting.ts
+│   │   │   ├── api.ts
+│   │   │   └── supabase.ts
+│   │   ├── store/
+│   │   │   └── authStore.ts
+│   │   ├── types/
+│   │   │   └── index.ts
+│   │   ├── utils/
+│   │   │   └── medicalLabels.ts
+│   │   ├── App.tsx
+│   │   ├── index.css
+│   │   └── main.tsx
+│   ├── .env.example                   # Frontend environment template
+│   ├── package.json
+│   ├── vercel.json                    # Frontend SPA routing
+│   └── vite.config.ts
+├── ml/                                # Training and evaluation code
+│   ├── checkpoints/                   # Local trained models; excluded from Git
+│   ├── datasets/                      # Local training data; excluded from Git
+│   ├── experiments/                   # Local experiment outputs
+│   ├── evaluation/
+│   │   └── evaluate_all.py
+│   ├── preprocessing/
+│   │   └── dataset_loader.py
+│   └── training/
+│       ├── train_all.py
+│       └── train_chest_xray.py
+├── archive/                           # Local dataset files, if present
+├── datasets/                          # Additional project data, if present
+├── docker-compose.yml                 # Run backend and frontend with Docker
+├── vercel.json                        # Optional Vercel multi-service routing
+├── .gitignore
+└── README.md
 ```
 
-Datasets and trained model weights are not included. Do not commit private datasets, local environment files, or model checkpoints.
+The tree lists the main source folders and screens; generated folders such as `node_modules/`, `dist/`, Python caches, and local `.env` files are omitted. Datasets and trained model weights are not included in Git. Never commit private datasets, local environment files, or model checkpoints.
 
 ## Requirements
 
@@ -114,6 +212,50 @@ docker compose up --build
 ```
 
 Open `http://localhost:5173`. Nginx serves the frontend and proxies `/api` to FastAPI; Compose waits for the backend health check before starting the frontend. The backend `.env` is injected only into the backend container and excluded from its Docker build context.
+
+## Deploy to Vercel
+
+The shared URL [`https://medi-vision-ai-bice.vercel.app/`](https://medi-vision-ai-bice.vercel.app/) currently serves the frontend. As verified on 2026-12-11, its `/api/health` path returns the frontend page rather than FastAPI JSON; do not use that URL as the backend API.
+
+The backend requires real PyTorch checkpoints. The two required `.pt` files are excluded from Git, and the backend loads them from `CHECKPOINT_DIR`. The root [`vercel.json`](vercel.json) routes traffic between Vercel services, but it does not upload model files or make them available to the backend. A successful frontend build alone does not mean that analysis works.
+
+### Recommended: Vercel frontend with a Docker backend
+
+1. Deploy the `backend/` Docker service to a Docker-capable host or VM. Put these files in the backend checkpoint directory:
+   - `ResNet50_brain_tumor_best.pt`
+   - `ChestXRayResNet50_chest_xray_best.pt`
+
+   Do not commit model weights, datasets, or environment files to Git. The included `docker-compose.yml` mounts local `ml/checkpoints/` into the backend container.
+2. Set these backend-only environment variables on the host using `backend/.env.example` as a reference:
+   - `SUPABASE_URL`
+   - `SUPABASE_PUBLISHABLE_KEY`
+   - `SUPABASE_JWKS_URL` — `https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`
+   - `CHECKPOINT_DIR=/app/checkpoints`
+   - `ALLOWED_ORIGINS` — JSON array with the exact Vercel frontend origin, such as `["https://your-project.vercel.app"]`
+   - `DEVICE=cpu` and `DEBUG=false` for a CPU host
+   - Optional `GEMINI_API_KEY`; keep it backend-only
+3. Give the backend a public HTTPS origin, for example `https://api.example.com`. Verify `https://api.example.com/api/health` returns JSON and reports the expected models loaded.
+4. In Vercel, import the repository and set **Root Directory** to `frontend`. Configure:
+
+   | Variable | Value |
+   | --- | --- |
+   | `VITE_SUPABASE_URL` | Supabase Project URL |
+   | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon key |
+   | `VITE_API_URL` | Backend HTTPS origin, e.g. `https://api.example.com` (no `/api` suffix) |
+
+   Only public Supabase values belong in `VITE_*` variables. Never add a service-role key, `SUPABASE_SECRET_KEY`, or `GEMINI_API_KEY` to frontend variables. Use the `frontend/vercel.json` SPA fallback for browser routes.
+5. In Supabase **Authentication → URL Configuration**, add the deployed frontend URL to the allowed redirect URLs. Ensure the backend CORS allow-list contains the exact frontend origin.
+6. After deploying, sign in and test MRI analysis, chest X-ray analysis, saving, and history retrieval. Test Gemini observations only if a valid backend `GEMINI_API_KEY` is configured.
+
+The backend accepts images up to 20 MB and may need up to two minutes for inference. Grad-CAM files are stored on temporary local disk, so use one backend instance unless those files are moved to shared storage.
+
+### Optional: one Vercel project with two services
+
+To try the single-project setup, push the repository including the root `vercel.json` to GitHub, import the **repository root** into Vercel, and select the **Services** preset. `/api/*` is routed to FastAPI; other paths are routed to Vite. Leave `VITE_API_URL` blank to use this same-origin route.
+
+This option is not ready for real predictions until the backend can access both checkpoint files and the deployment is verified against Vercel's Python/PyTorch package, function-size, memory, and execution-time limits. If `/api/health` does not report both models loaded, use the recommended Docker-backend setup above.
+
+For Vercel's current Vite and Git integration instructions, see [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite) and [Deploying Git Repositories](https://vercel.com/docs/git).
 
 ## Validation
 

@@ -240,7 +240,8 @@ create or replace view public.audit_log as
   join public.profiles p on p.id = a.user_id
   order by a.created_at desc;
 
--- Refresh PostgREST after creating tables and policies.
+-- Refresh PostgREST configuration and schema after creating tables and policies.
+notify pgrst, 'reload config';
 notify pgrst, 'reload schema';
 
 -- Only admins can query the audit_log view

@@ -21,7 +21,13 @@ export default function HistoryDetailPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
 
-  const { data, isLoading } = useQuery({
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['history-item', id],
     queryFn: () => getHistoryItem(id!).then(r => r.data),
     enabled: !!id
@@ -49,6 +55,18 @@ export default function HistoryDetailPage() {
   }
 
   if (isLoading) return <div className="p-8 text-slate-500">Loading…</div>
+  if (!data && isError) {
+    return (
+      <div role="alert" className="p-8 text-center">
+        <p className="text-sm text-amber-200">
+          {error instanceof Error ? error.message : 'Could not load this analysis.'}
+        </p>
+        <button type="button" onClick={() => void refetch()} className="btn-secondary mt-4 text-sm">
+          Retry loading analysis
+        </button>
+      </div>
+    )
+  }
   if (!data) return <div className="p-8 text-red-400">Analysis not found.</div>
 
   const probData = Object.entries(data.probabilities).map(([k, v]) => ({
@@ -57,6 +75,14 @@ export default function HistoryDetailPage() {
 
   return (
     <div className="p-6 lg:p-8 space-y-6">
+      {isError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-200">
+          <span>{error instanceof Error ? error.message : 'Could not refresh this analysis.'}</span>
+          <button type="button" onClick={() => void refetch()} className="btn-secondary text-xs py-1 px-3">
+            Retry
+          </button>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <Link to="/dashboard/history" className="flex items-center gap-2 text-slate-400 hover:text-slate-200 transition-colors text-sm">
           <ArrowLeft size={16} /> Back to History
