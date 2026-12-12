@@ -172,14 +172,8 @@ def evaluate_model_on_test(model_name: str, checkpoint_dir: Path, test_loader, d
     num_classes = ckpt.get("num_classes", 4)
     classes = ckpt.get("classes", ["glioma", "meningioma", "notumor", "pituitary"])
 
-    # The checkpoint already contains trained weights; don't download ImageNet
-    # weights again just to recreate the model structure for evaluation.
-    builders = {
-        "ResNet50": lambda: build_resnet50(num_classes, pretrained=False),
-        "VGG16": lambda: build_vgg16(num_classes, pretrained=False),
-        "CustomCNN": lambda: build_custom_cnn(num_classes),
-    }
-    model = builders[model_name]()
+    builders = {"ResNet50": build_resnet50, "VGG16": build_vgg16, "CustomCNN": build_custom_cnn}
+    model = builders[model_name](num_classes) if model_name != "CustomCNN" else build_custom_cnn(num_classes)
     model.load_state_dict(ckpt["model_state_dict"])
     model.to(device).eval()
 

@@ -1,0 +1,68 @@
+{
+  "ResNet50": {
+    "model_name": "ResNet50",
+    "best_val_metrics": {
+      "loss": 0.5615891175375459,
+      "accuracy": 0.856353591160221,
+      "precision": 0.8615481935716985,
+      "recall": 0.8653919866467934,
+      "f1": 0.8573939820366971,
+      "roc_auc": null
+    },
+    "test_metrics": {
+      "loss": 0.5366499455059485,
+      "accuracy": 0.8584729981378026,
+      "precision": 0.859055292373275,
+      "recall": 0.8598184159424881,
+      "f1": 0.8528676690563326,
+      "roc_auc": null
+    },
+    "training_time_seconds": 587.5773072242737,
+    "total_epochs": 1,
+    "checkpoint": "C:\\Users\\HP\\MediVision-AI\\ml\\experiments\\model_comparison_run\\ResNet50_brain_tumor_best.pt"
+  },
+  "VGG16": {
+    "model_name": "VGG16",
+    "best_val_metrics": {
+      "loss": 1.3094145619408202,
+      "accuracy": 0.6519337016574586,
+      "precision": 0.7836253824989071,
+      "recall": 0.6780783777948719,
+      "f1": 0.5885074991393904,
+      "roc_auc": null
+    },
+    "test_metrics": {
+      "loss": 1.3000799990233096,
+      "accuracy": 0.6834264432029795,
+      "precision": 0.7931199400230948,
+      "recall": 0.6647968500703718,
+      "f1": 0.59506057018414,
+      "roc_auc": null
+    },
+    "training_time_seconds": 439.52761793136597,
+    "total_epochs": 1,
+    "checkpoint": "C:\\Users\\HP\\MediVision-AI\\ml\\experiments\\model_comparison_run\\VGG16_brain_tumor_best.pt"
+  },
+  "CustomCNN": {
+    "model_name": "CustomCNN",
+    "best_val_metrics": {
+      "loss": 1.9055237006087329,
+      "accuracy": 0.2361878453038674,
+      "precision": 0.3065308988764045,
+      "recall": 0.2639664804469274,
+      "f1": 0.11866579392352587,
+      "roc_auc": null
+    },
+    "test_metrics": {
+      "loss": 1.8287501794665886,
+      "accuracy": 0.2811918063314711,
+      "precision": 0.31839622641509435,
+      "recall": 0.26304347826086955,
+      "f1": 0.13220079583715946,
+      "roc_auc": null
+    },
+    "training_time_seconds": 243.66142559051514,
+    "total_epochs": 1,
+    "checkpoint": "C:\\Users\\HP\\MediVision-AI\\ml\\experiments\\model_comparison_run\\CustomCNN_brain_tumor_best.pt"
+  }
+}
