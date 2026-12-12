@@ -25,12 +25,12 @@ export default function LandingPage() {
     <div className="min-h-screen bg-navy-950 overflow-x-hidden">
       {/* Nav */}
       <nav className="fixed top-0 left-0 right-0 z-50 h-16 flex items-center justify-between px-6 lg:px-12 border-b border-white/5 bg-navy-950/80 backdrop-blur-md">
-        <div className="flex items-center gap-3">
+        <Link to="/" aria-label="MediVision AI home" className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-400">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-electric-400 to-cyan-500 flex items-center justify-center shadow-glow">
             <Brain size={16} className="text-white" />
           </div>
           <span className="font-bold text-slate-100">MediVision AI</span>
-        </div>
+        </Link>
         <div className="flex items-center gap-3">
           <Link to="/login" className="btn-secondary text-sm py-2 px-4">Sign In</Link>
           <Link to="/register" className="btn-primary text-sm py-2 px-4">Get Started</Link>

@@ -1,6 +1,6 @@
 // src/components/layout/DashboardLayout.tsx
 import { useEffect, useState } from 'react'
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Brain, History, FlaskConical,
@@ -57,7 +57,7 @@ export default function DashboardLayout() {
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className={`py-5 border-b border-white/5 ${sidebarCollapsed ? 'px-3' : 'px-6'}`}>
-        <div className="flex items-center gap-3">
+        <Link to="/" aria-label="MediVision AI home" className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-400">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-electric-400 to-cyan-500 flex items-center justify-center shadow-glow flex-shrink-0">
             <Brain size={18} className="text-white" />
           </div>
@@ -65,7 +65,7 @@ export default function DashboardLayout() {
             <h1 className="font-bold text-slate-100 text-sm leading-none">MediVision AI</h1>
             <p className="text-xs text-slate-500 mt-0.5">Research Platform</p>
           </div>}
-        </div>
+        </Link>
       </div>
 
       {/* Nav */}
@@ -162,20 +162,32 @@ export default function DashboardLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top bar */}
         <header className="h-16 flex items-center justify-between px-6 border-b border-white/5 bg-navy-900/30 backdrop-blur-sm flex-shrink-0">
-          <button
-            className="lg:hidden p-2 hover:bg-white/10 rounded-lg transition-colors"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu size={20} />
-          </button>
-          <div className="hidden lg:flex items-center flex-1">
+          <div className="flex items-center gap-3 min-w-0">
             <button
-              onClick={() => setSidebarCollapsed((value) => !value)}
-              className="p-2 hover:bg-white/10 rounded-lg transition-colors text-slate-400"
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="lg:hidden p-2 hover:bg-white/10 rounded-lg transition-colors"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation menu"
             >
-              {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+              <Menu size={20} />
             </button>
+            <Link to="/" aria-label="MediVision AI home" className="flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-400">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-electric-400 to-cyan-500 flex items-center justify-center shadow-glow flex-shrink-0">
+                <Brain size={18} className="text-white" />
+              </div>
+              <div className="min-w-0">
+                <span className="block font-bold text-slate-100 text-sm leading-tight">MediVision AI</span>
+                <span className="hidden sm:block text-xs text-slate-500">Research Platform</span>
+              </div>
+            </Link>
+            <div className="hidden lg:flex items-center">
+              <button
+                onClick={() => setSidebarCollapsed((value) => !value)}
+                className="p-2 hover:bg-white/10 rounded-lg transition-colors text-slate-400"
+                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              >
+                {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-3">
             <div className="badge badge-yellow hidden sm:flex">
