@@ -53,6 +53,7 @@ MediVision-AI/                         # Main project folder
 │   │   ├── test_api.py
 │   │   ├── test_ml.py
 │   │   └── test_persistence.py
+│   ├── checkpoints/                   # Inference weights stored with Git LFS
 │   ├── .env.example                   # Copy to .env; keep .env private
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -127,7 +128,7 @@ MediVision-AI/                         # Main project folder
 └── README.md
 ```
 
-The tree lists the main source folders and screens; generated folders such as `node_modules/`, `dist/`, Python caches, and local `.env` files are omitted. Datasets and trained model weights are not included in Git. Never commit private datasets, local environment files, or model checkpoints.
+The tree lists the main source folders and screens; generated folders such as `node_modules/`, `dist/`, Python caches, and local `.env` files are omitted. Two inference checkpoints are stored with Git LFS under `backend/checkpoints/`; use `git lfs pull` after cloning. Private datasets and environment files are not included.
 
 ## Requirements
 
@@ -143,6 +144,7 @@ The tree lists the main source folders and screens; generated folders such as `n
 ```bash
 git clone https://github.com/sumanth-bandla/MediVision-AI.git
 cd MediVision-AI
+git lfs pull
 ```
 
 ### 2. Configure Supabase
@@ -205,7 +207,7 @@ Open the local URL printed by Vite (normally `http://localhost:5173`).
 
 ### Start both services together with Docker Compose
 
-After creating `backend/.env`, placing trained checkpoints in `ml/checkpoints/`, and configuring the frontend Supabase values in `frontend/.env`, run this from the repository root:
+After creating `backend/.env`, placing inference checkpoints in `backend/checkpoints/`, and configuring the frontend Supabase values in `frontend/.env`, run this from the repository root:
 
 ```powershell
 docker compose up --build
@@ -217,15 +219,15 @@ Open `http://localhost:5173`. Nginx serves the frontend and proxies `/api` to Fa
 
 The shared URL [`https://medi-vision-ai-bice.vercel.app/`](https://medi-vision-ai-bice.vercel.app/) currently serves the frontend. As verified on 2026-12-11, its `/api/health` path returns the frontend page rather than FastAPI JSON; do not use that URL as the backend API.
 
-The backend requires real PyTorch checkpoints. The two required `.pt` files are excluded from Git, and the backend loads them from `CHECKPOINT_DIR`. The root [`vercel.json`](vercel.json) routes traffic between Vercel services, but it does not upload model files or make them available to the backend. A successful frontend build alone does not mean that analysis works.
+The two available inference checkpoints are stored with Git LFS inside `backend/checkpoints/`, within the backend service root. Enable Git LFS in Vercel under **Project Settings → Git** before deploying. The root [`vercel.json`](vercel.json) routes `/api/*` to FastAPI and other paths to Vite. A successful frontend build alone does not confirm that the backend or its model dependencies deployed successfully.
 
 ### Recommended: Vercel frontend with a Docker backend
 
-1. Deploy the `backend/` Docker service to a Docker-capable host or VM. Put these files in the backend checkpoint directory:
+1. Deploy the `backend/` Docker service to a Docker-capable host or VM. The included model files are in the backend checkpoint directory:
    - `ResNet50_brain_tumor_best.pt`
    - `ChestXRayResNet50_chest_xray_best.pt`
 
-   Do not commit model weights, datasets, or environment files to Git. The included `docker-compose.yml` mounts local `ml/checkpoints/` into the backend container.
+   The model files are tracked with Git LFS. Do not commit private datasets or environment files to Git. The included `docker-compose.yml` mounts `backend/checkpoints/` into the backend container.
 2. Set these backend-only environment variables on the host using `backend/.env.example` as a reference:
    - `SUPABASE_URL`
    - `SUPABASE_PUBLISHABLE_KEY`
@@ -253,7 +255,7 @@ The backend accepts images up to 20 MB and may need up to two minutes for infere
 
 To try the single-project setup, push the repository including the root `vercel.json` to GitHub, import the **repository root** into Vercel, and select the **Services** preset. `/api/*` is routed to FastAPI; other paths are routed to Vite. Leave `VITE_API_URL` blank to use this same-origin route.
 
-This option is not ready for real predictions until the backend can access both checkpoint files and the deployment is verified against Vercel's Python/PyTorch package, function-size, memory, and execution-time limits. If `/api/health` does not report both models loaded, use the recommended Docker-backend setup above.
+The ResNet-50 MRI and chest X-ray models have checkpoints. VGG16 and CustomCNN training code is present, but their trained checkpoints and a fair three-model comparison are not yet included. The deployment also needs to pass Vercel's Python/PyTorch package, memory, and execution-time limits. Check `/api/health` after deployment to confirm both available models loaded.
 
 For Vercel's current Vite and Git integration instructions, see [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite) and [Deploying Git Repositories](https://vercel.com/docs/git).
 
@@ -281,11 +283,12 @@ Image analysis has two separate tasks and models:
 
 These classifiers only support their matching image type. They are research models and are not clinically validated.
 
-JPEG, PNG, BMP, TIFF, WEBP, and GIF uploads are accepted up to the configured 20 MB limit. Raw datasets and trained checkpoints are intentionally excluded from Git. Train the brain MRI model from the project root:
+JPEG, PNG, BMP, TIFF, WEBP, and GIF uploads are accepted up to the configured 20 MB limit. Raw datasets are excluded from Git. Train the brain MRI model from the project root:
 
 ```powershell
 $env:DATASET_ROOT = 'C:\path\to\archive'
 $env:MODEL_NAMES = 'ResNet50'
+$env:CHECKPOINT_DIR = 'backend/checkpoints'
 python ml/training/train_all.py
 ```
 
@@ -293,10 +296,11 @@ Train the chest X-ray model separately:
 
 ```powershell
 $env:CHEST_XRAY_DATASET_ROOT = 'C:\path\to\chest_xray'
+$env:CHECKPOINT_DIR = 'backend/checkpoints'
 python ml/training/train_chest_xray.py
 ```
 
-The chest X-ray folder must contain `train/` and `test/`, each with `NORMAL/` and `PNEUMONIA/` subfolders. Checkpoints are saved under `ml/checkpoints/`. Restart the backend after training. Until the matching checkpoint exists, that image task cannot run inference.
+The chest X-ray folder must contain `train/` and `test/`, each with `NORMAL/` and `PNEUMONIA/` subfolders. Training checkpoints are saved to `backend/checkpoints/` with the environment setting above. Restart the backend after training. Until the matching checkpoint exists, that image task cannot run inference.
 
 An optional separate Gemini visual-observation workflow is available when `GEMINI_API_KEY` is configured in `backend/.env`. It is not a trained classifier, does not return confidence scores, and is not clinically validated. Apply the updated [`docs/supabase_schema.sql`](docs/supabase_schema.sql) to save its separate history records. See [`docs/QUICKSTART.md`](docs/QUICKSTART.md) for dataset paths and endpoint details.
 
@@ -315,7 +319,7 @@ Run [`docs/supabase_schema.sql`](docs/supabase_schema.sql) in the Supabase SQL E
 
 ### No models are available
 
-Check that trained checkpoint files exist in `ml/checkpoints/`, then restart the backend. The repository does not include model weights or private datasets.
+Check that trained checkpoint files exist in `backend/checkpoints/`, run `git lfs pull` if you cloned the repository, then restart the backend. VGG16 and CustomCNN require their own trained checkpoint files before inference is available for those models.
 
 Generated experiment results, Python caches, frontend build output, and local environment files are ignored by Git.
 

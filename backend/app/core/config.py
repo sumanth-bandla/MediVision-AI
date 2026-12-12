@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 
 BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     # App
@@ -25,7 +26,7 @@ class Settings(BaseSettings):
     GEMINI_TIMEOUT_SECONDS: int = 60
 
     # ML
-    CHECKPOINT_DIR: Path = Path(__file__).parent.parent.parent.parent / "ml" / "checkpoints"
+    CHECKPOINT_DIR: Path = BACKEND_DIR / "checkpoints"
     TEMP_UPLOAD_DIR: Path = Path(tempfile.gettempdir()) / "medivision_uploads"
     GRADCAM_OUTPUT_DIR: Path = Path(tempfile.gettempdir()) / "medivision_gradcam"
 

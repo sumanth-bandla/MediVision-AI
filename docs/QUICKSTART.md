@@ -98,6 +98,7 @@ cd medivision-ai  # (project root)
 
 # PowerShell — point to your dataset (the default path is auto-detected for this layout)
 $env:DATASET_ROOT = 'D:\tech vedh project\jan 1 project\New folder\archive'
+$env:CHECKPOINT_DIR = 'backend/checkpoints'
 
 # Linux/Mac
 # export DATASET_ROOT=/path/to/archive
@@ -114,10 +115,11 @@ Train the separate chest X-ray NORMAL/PNEUMONIA model:
 ```powershell
 # The default path is ml/datasets/chest_xray_dataset
 $env:CHEST_XRAY_DATASET_ROOT = 'D:\path\to\chest_xray'
+$env:CHECKPOINT_DIR = 'backend/checkpoints'
 python ml/training/train_chest_xray.py
 ```
 
-The chest dataset needs `train/` and `test/` folders, each containing `NORMAL/` and `PNEUMONIA/`. The trainer makes a reproducible stratified validation split from `train/`. The MRI loader requires `Training/` and `Testing/` with `glioma/`, `meningioma/`, `notumor/`, and `pituitary/` subfolders. Training rejects missing or mismatched class mappings. Both models write checkpoints to `ml/checkpoints/`; restart the backend after training so it can load them.
+The chest dataset needs `train/` and `test/` folders, each containing `NORMAL/` and `PNEUMONIA/`. The trainer makes a reproducible stratified validation split from `train/`. The MRI loader requires `Training/` and `Testing/` with `glioma/`, `meningioma/`, `notumor/`, and `pituitary/` subfolders. Training rejects missing or mismatched class mappings. Set `CHECKPOINT_DIR=backend/checkpoints` so checkpoints are saved where the backend loads them; restart the backend after training.
 
 The local reproducibility dataset sources used during development are [PranomVignesh/MRI-Images-of-Brain-Tumor](https://huggingface.co/datasets/PranomVignesh/MRI-Images-of-Brain-Tumor) and [MadElf1337/Pneumonia_Images](https://huggingface.co/datasets/MadElf1337/Pneumonia_Images). Dataset files are not tracked in Git. Review source dataset terms and provenance before redistribution or research use; the small chest sample is not evidence of clinical performance.
 

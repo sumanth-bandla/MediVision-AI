@@ -12,9 +12,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY checkpoints ./checkpoints
 
-# Checkpoints mounted at runtime (not baked into image)
-RUN mkdir -p /app/checkpoints /tmp/medivision_uploads /tmp/medivision_gradcam
+# Temporary upload and Grad-CAM files are runtime-only.
+RUN mkdir -p /tmp/medivision_uploads /tmp/medivision_gradcam
 
 EXPOSE 8000
 
