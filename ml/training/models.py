@@ -52,7 +52,7 @@ def build_resnet50(num_classes: int, pretrained: bool = True) -> nn.Module:
 def build_vgg16(num_classes: int, pretrained: bool = True) -> nn.Module:
     """
     VGG16 with pretrained ImageNet weights.
-    Strategy: Freeze feature extractor, replace classifier.
+    Strategy: Freeze the pretrained feature extractor and train a new classifier.
     """
     weights = tvm.VGG16_Weights.IMAGENET1K_V1 if pretrained else None
     model = tvm.vgg16(weights=weights)
@@ -60,11 +60,6 @@ def build_vgg16(num_classes: int, pretrained: bool = True) -> nn.Module:
     # Freeze all features
     for param in model.features.parameters():
         param.requires_grad = False
-
-    # Unfreeze last 2 conv blocks (features[17:])
-    for layer in list(model.features.children())[17:]:
-        for param in layer.parameters():
-            param.requires_grad = True
 
     # Replace classifier
     in_features = model.classifier[0].in_features

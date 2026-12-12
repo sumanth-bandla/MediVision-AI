@@ -22,6 +22,7 @@ Options (env vars or CLI):
 import os
 import sys
 import json
+import random
 import logging
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 import torch
+import numpy as np
 logging.basicConfig(level=logging.INFO, format="%(levelname)s — %(message)s")
 logger = logging.getLogger(__name__)
 
@@ -46,6 +48,16 @@ def main():
     lr = float(os.environ.get("LR", "0.0001"))
     use_focal = os.environ.get("USE_FOCAL", "0") == "1"
     use_weighted = os.environ.get("USE_WEIGHTED", "0") == "1"
+    seed = int(os.environ.get("SEED", "42"))
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    else:
+        # Avoid CPU oversubscription on consumer machines during model comparisons.
+        torch.set_num_threads(int(os.environ.get("TORCH_NUM_THREADS", min(4, torch.get_num_threads()))))
+        torch.set_num_interop_threads(min(2, torch.get_num_interop_threads()))
     selected_models = [name.strip() for name in os.environ.get(
         "MODEL_NAMES", "ResNet50,VGG16,CustomCNN"
     ).split(",") if name.strip()]
@@ -77,7 +89,7 @@ def main():
         num_workers=0 if sys.platform == "win32" else 4,
         use_weighted_sampler=use_weighted,
         val_split=0.15,
-        seed=42,
+        seed=seed,
     )
 
     logger.info(f"Classes: {loaders['classes']}")

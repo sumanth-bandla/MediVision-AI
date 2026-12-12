@@ -32,6 +32,8 @@ ml/checkpoints/*.safetensors
 ml/checkpoints/*.json
 ml/experiments/imbalance_results.json
 ml/experiments/figures/
+ml/experiments/model_comparison_run/
+ml/evaluation/figures/
 
 # Datasets (never commit raw data)
 ml/datasets/
